@@ -862,3 +862,37 @@ export default defineConfig({
 - ✅ `@ant-design/icons` v6 所用图标全部存在
 - ✅ `FormItemInputContext` 在 antd v6 中仍存在（RangeNumberExt 风险解除）
 
+
+### 2026-06-29 阶段二完成：样式系统迁移（Emotion → antd-style）
+
+**核心变更：**
+- `useMapTheme` 重构为主题元信息提供者，移除 `emotioncss`/`classes`/`ThemeWrapper` 职责
+- `useTokenExt` 中 `default` 主题改为返回空对象，不再复用 hermes 颜色
+- `utils/emotion.ts` 改为 shim，re-export `@emotion/css` 兼容旧文件
+- `tsconfig.json`: `jsx: 'react'` → `'react-jsx'`（React 18 + antd v6 要求）
+- TypeScript `4.4.2` → `5.7.3`
+
+**新增 useStyles.ts 文件（antd-style createStyles）：**
+ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、TreeExt、UploadExt、RangeNumberExt、FormItemExt、ModalExt、Notification、SelectExt 共 13 个组件
+
+**迁移模式：**
+- `ThemeHermes.tsx` emotion 函数 → `useStyles.ts` with `createStyles`
+- `Mix.tsx`: `ThemeWrapper + emotioncss` → `ConfigProvider theme + cx(styles.root, className)`
+- LayoutV2 静态样式文件保留 `@emotion/css`（返回 string className，非 SerializedStyles）
+
+**验证结果：**
+- ✅ `npm run build` 通过（140 个文件，无 TS 错误）
+- ✅ ESLint 无 error（仅 warning）
+- ✅ `@emotion/css`、`@emotion/react`、`@emotion/hash` 已从 `package.json` dependencies 移除
+
+**阶段二遗留问题（待 Phase 3 处理）：**
+
+| # | 文件/范围 | 问题描述 | 处理时机 |
+|---|---------|---------|---------|
+| 1 | `ThemeHermes.tsx`（13 个） | 旧样式文件仍然存在，与新 `useStyles.ts` 并存，结构冗余。已无调用但未删除 | Phase 3 组件目录重构时一并删除 |
+| 2 | `LayoutV2/styles/*.ts`、`LayoutV2/components/CollapsedMenuItem.tsx`、`LayoutV2/Layout/Hermes.tsx` | 继续使用 `@emotion/css`（返回 string className）而非 antd-style。原因是这些文件在 `createStyles` 外部直接用 `css` 函数，无法走 `SerializedStyles` → string 的自动转换 | Phase 3 LayoutExt 重构时迁移为 `createStyles` 模式 |
+| 3 | `utils/emotion.ts` | 现为 `@emotion/css` 的 re-export shim，供旧 OutLine/LayoutExt 等文件使用。最终目标是删除此文件 | Phase 3 旧文件清理完成后删除 |
+| 4 | `classnames` 依赖 | 多处组件（NotFoundContent、RangeNumberExt、SelectExt 等）还在用 `classnames` 包，antd-style 的 `cx` 可以替代 | Phase 3 逐组件整理时替换，或作为低优先级清理 |
+| 5 | `SelectExt.tsx`、`TableExt.tsx` 等 | ESLint warning（unused vars）：如 `prefixCls`、`mtPrefixCls`、`token` 在迁移过程中部分赋值未被使用 | Phase 3 组件清理时一并修复 |
+| 6 | `LayoutExt/` 目录（旧版本） | 旧 `LayoutExt`（LayoutHermesExt、LayoutZeusExt 等）仍存在，已在方案中标记删除 | Phase 3 第一步删除 |
+| 7 | `OutLine*` 变体组件 | `InputOutLineExt`、`SelectOutLineExt` 等 6 个独立组件仍存在，方案改为 `variant="outline"` prop | Phase 3 组件重构时实现新方案并删除旧组件 |
