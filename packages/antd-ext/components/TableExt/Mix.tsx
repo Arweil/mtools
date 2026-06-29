@@ -30,20 +30,22 @@ export default function Mixin(props: TableExtMixinProps) {
   // tooltip 默认样式
   const toolTipStyle: TooltipProps = useMemo(() => {
     const { styles, ...restTooltipProps } = tdTooltip || {};
+    // antd v6: Tooltip styles keys are root / container / arrow (body → container)
+    const baseStyles = typeof styles === 'function' ? {} : styles ?? {};
     return {
       hermes: {
         color: tokenExt.colorWhite,
         styles: {
-          root: { maxWidth: 280, ...styles?.root },
-          body: { color: tokenExt.colorBlackL1, ...styles?.body },
+          root: { maxWidth: 280, ...baseStyles?.root },
+          container: { color: tokenExt.colorBlackL1, ...baseStyles?.container },
         },
         ...restTooltipProps,
       } as TooltipProps,
       zeus: {
         color: tokenExt.colorWhite,
         styles: {
-          root: { maxWidth: 280, ...styles?.root },
-          body: { color: tokenExt.colorBlackL1, ...styles?.body },
+          root: { maxWidth: 280, ...baseStyles?.root },
+          container: { color: tokenExt.colorBlackL1, ...baseStyles?.container },
         },
         ...restTooltipProps,
       } as TooltipProps,

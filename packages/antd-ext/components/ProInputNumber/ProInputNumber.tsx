@@ -1,8 +1,8 @@
+import useCursor from '@rc-component/input-number/es/hooks/useCursor';
 import type { InputProps, InputRef } from 'antd';
 import { Input } from 'antd';
-import React, { useCallback, useEffect, useState } from 'react';
-import useCursor from 'rc-input-number/es/hooks/useCursor';
 import { useLayoutUpdateEffect } from 'rc-util/es/hooks/useLayoutEffect';
+import React, { useCallback, useEffect, useState } from 'react';
 
 /**
  * 格式化字符串

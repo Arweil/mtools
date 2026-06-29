@@ -1,3 +1,4 @@
+import type { DrawerProps } from 'antd';
 import React, { useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
 import ThemeWrapper from '../theme/ThemeWrapper';
@@ -36,37 +37,40 @@ export default function Mixin(props: DrawerExtMixinProps) {
     },
   });
 
+  // styles prop in antd v6 can be object or function; normalize to object for merging
+  const stylesObj = typeof styles === 'function' ? {} : styles ?? {};
+
   const formattedHeaderStyle = useMemo(() => {
     return {
       hermes: {
         background: tokenExt.colorGreyL6,
         ...headerStyle,
-        ...styles?.header,
+        ...stylesObj.header,
       },
       zeus: {
         background: tokenExt.colorGreyL6,
         ...headerStyle,
-        ...styles?.header,
+        ...stylesObj.header,
       },
       default: {},
     }[customTheme];
-  }, [customTheme, headerStyle, tokenExt.colorGreyL6, styles]);
+  }, [customTheme, headerStyle, tokenExt.colorGreyL6, stylesObj]);
 
   const formattedFooterStyle = useMemo(() => {
     return {
       hermes: {
         height: 64,
         ...footerStyle,
-        ...styles?.footer,
+        ...stylesObj.footer,
       },
       zeus: {
         height: 64,
         ...footerStyle,
-        ...styles?.footer,
+        ...stylesObj.footer,
       },
       default: {},
     }[customTheme];
-  }, [customTheme, footerStyle, styles]);
+  }, [customTheme, footerStyle, stylesObj]);
 
   const buttonProps = useMemo(() => {
     return {
@@ -81,18 +85,15 @@ export default function Mixin(props: DrawerExtMixinProps) {
     };
   }, [okButtonProps, cancelButtonProps, customTheme]);
 
+  const mergedStyles: DrawerProps['styles'] = {
+    ...stylesObj,
+    header: formattedHeaderStyle,
+    footer: formattedFooterStyle,
+  };
+
   return (
     <ThemeWrapper theme={themeConfig} type="Drawer">
-      <DrawerExt
-        {...buttonProps}
-        {...restProps}
-        styles={{
-          ...styles,
-          header: formattedHeaderStyle,
-          footer: formattedFooterStyle,
-        }}
-        rootClassName={classes}
-      />
+      <DrawerExt {...buttonProps} {...restProps} styles={mergedStyles} rootClassName={classes} />
     </ThemeWrapper>
   );
 }
