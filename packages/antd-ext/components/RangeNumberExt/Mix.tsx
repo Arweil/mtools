@@ -1,12 +1,11 @@
-import React from 'react';
+import { ConfigProvider } from 'antd';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
-import useMapTheme from '../utils/useMapTheme';
+import { useMapTheme } from '../utils';
 import type { RangeNumberExtProps } from './RangeNumberExt';
 import RangeNumberExt from './RangeNumberExt';
 import type { RangeNumberOutLineExtProps } from './RangeNumberOutLineExt';
 import RangeNumberOutLineExt from './RangeNumberOutLineExt';
-import { customStyleWithRangeNumberExt, customStyleWithRangeNumberOutLineExt } from './ThemeHermes';
+import useStyles from './useStyles';
 
 export interface RangeNumberExtMixProps extends RangeNumberExtProps {
   theme?: Theme;
@@ -14,19 +13,13 @@ export interface RangeNumberExtMixProps extends RangeNumberExtProps {
 
 export function MixinRangeNumberExt(props: RangeNumberExtMixProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleWithRangeNumberExt,
-      zeus: customStyleWithRangeNumberExt,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="InputNumber">
-      <RangeNumberExt {...restProps} className={classes} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <RangeNumberExt {...restProps} className={cx(styles.root, className)} />
+    </ConfigProvider>
   );
 }
 
@@ -36,18 +29,12 @@ export interface RangeNumberOutLineExtMixProps extends RangeNumberOutLineExtProp
 
 export function MixinRangeNumberOutLineExt(props: RangeNumberOutLineExtMixProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleWithRangeNumberOutLineExt,
-      zeus: customStyleWithRangeNumberOutLineExt,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="InputNumber">
-      <RangeNumberOutLineExt {...restProps} className={classes} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <RangeNumberOutLineExt {...restProps} className={cx(styles.outline, className)} />
+    </ConfigProvider>
   );
 }

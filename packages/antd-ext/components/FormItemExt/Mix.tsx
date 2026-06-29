@@ -1,12 +1,11 @@
-import React, { useContext } from 'react';
-import FormItemExt from './FormItemExt';
-import type { FormItemExtProps } from './FormItemExt';
-import { customStyle as customStyleHermes } from './ThemeHermes';
+import { ConfigProvider, Form } from 'antd';
+import { useContext } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import useMapTheme from '../utils/useMapTheme';
-import ThemeWrapper from '../theme/ThemeWrapper';
-import { Form } from 'antd';
 import { AntdExtGlobalContext } from '../ConfigProviderExt/context';
+import { useMapTheme } from '../utils';
+import type { FormItemExtProps } from './FormItemExt';
+import FormItemExt from './FormItemExt';
+import useStyles from './useStyles';
 
 export interface FormItemExtMixinProps extends FormItemExtProps {
   theme?: Theme;
@@ -24,17 +23,12 @@ export default function Mixin(props: FormItemExtMixinProps) {
 
 function CustomMixin(props: FormItemExtMixinProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleHermes,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Form">
-      <FormItemExt className={classes} {...restProps} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <FormItemExt className={cx(styles.root, className)} {...restProps} />
+    </ConfigProvider>
   );
 }

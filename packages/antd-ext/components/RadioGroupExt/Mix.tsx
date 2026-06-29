@@ -1,10 +1,9 @@
 import type { RadioGroupProps } from 'antd';
-import { Radio } from 'antd';
-import React, { useMemo } from 'react';
+import { ConfigProvider, Radio } from 'antd';
+import { useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
-import { customStyle as customStyleHermes } from './ThemeHermes';
+import useStyles from './useStyles';
 
 export interface RadioGroupExtMixinProps extends RadioGroupProps {
   theme?: Theme;
@@ -12,15 +11,8 @@ export interface RadioGroupExtMixinProps extends RadioGroupProps {
 
 export default function Mixin(props: RadioGroupExtMixinProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    themeWrap: {},
-    emotioncss: {
-      hermes: customStyleHermes,
-      zeus: customStyleHermes,
-    },
-  });
+  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: customTheme, tokenExt });
 
   const p: RadioGroupProps = useMemo(
     () =>
@@ -33,13 +25,13 @@ export default function Mixin(props: RadioGroupExtMixinProps) {
           optionType: 'button',
           buttonStyle: 'solid',
         } as RadioGroupProps,
-      }[theme]),
-    [theme],
+      }[customTheme]),
+    [customTheme],
   );
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Radio">
-      <Radio.Group className={classes} {...restProps} {...p} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <Radio.Group className={cx(styles.root, className)} {...restProps} {...p} />
+    </ConfigProvider>
   );
 }

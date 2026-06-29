@@ -1,4 +1,4 @@
-import { css } from '../../utils/emotion';
+import { css } from '@emotion/css';
 
 const wrap = css`
   position: relative;

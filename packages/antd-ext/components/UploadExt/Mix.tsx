@@ -1,10 +1,9 @@
-import React from 'react';
+import { ConfigProvider } from 'antd';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
-import { customStyle as customStyleHermes } from './ThemeHermes';
 import type { UploadExtProps } from './UploadExt';
 import UploadExt from './UploadExt';
+import useStyles from './useStyles';
 
 export interface UploadExtMixinProps extends UploadExtProps {
   theme?: Theme;
@@ -12,20 +11,12 @@ export interface UploadExtMixinProps extends UploadExtProps {
 
 export default function Mixin(props: UploadExtMixinProps) {
   const { className, theme, ...restProps } = props;
-
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleHermes,
-      zeus: customStyleHermes,
-      default: customStyleHermes,
-    },
-  });
+  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: customTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type={['Upload']}>
-      <UploadExt className={classes} {...restProps} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <UploadExt className={cx(styles.root, className)} {...restProps} />
+    </ConfigProvider>
   );
 }

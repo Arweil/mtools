@@ -1,4 +1,4 @@
-import { css } from '../utils/emotion';
+import { css } from 'antd-style';
 
 export const styles = (prefixCls: string) => css`
   border-radius: 12px;

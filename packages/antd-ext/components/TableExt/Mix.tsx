@@ -1,13 +1,11 @@
 import type { TooltipProps } from 'antd';
-import { Table } from 'antd';
-import React, { useMemo } from 'react';
+import { ConfigProvider, Table } from 'antd';
+import { useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
-import useTokenExt from '../utils/useTokenExt';
 import type { TableExtProps } from './TableExt';
 import TableExt, { SkeletonItem } from './TableExt';
-import { customStyle as customStyleHermes } from './ThemeHermes';
+import useStyles from './useStyles';
 
 const { Summary } = Table;
 
@@ -17,21 +15,14 @@ export interface TableExtMixinProps extends TableExtProps {
 
 export default function Mixin(props: TableExtMixinProps) {
   const { className, theme: customTheme, rowSelection, tdTooltip, ...restProps } = props;
-  const { classes, themeConfig, theme } = useMapTheme({
-    className,
-    theme: customTheme,
-    emotioncss: {
-      hermes: customStyleHermes,
-      zeus: customStyleHermes,
-    },
-  });
-  const tokenExt = useTokenExt(theme);
+  const { themeConfig, tokenExt, theme } = useMapTheme({ theme: customTheme });
+  const { styles, cx } = useStyles({ theme, tokenExt });
 
   // tooltip 默认样式
   const toolTipStyle: TooltipProps = useMemo(() => {
-    const { styles, ...restTooltipProps } = tdTooltip || {};
+    const { styles: tdStyles, ...restTooltipProps } = tdTooltip || {};
     // antd v6: Tooltip styles keys are root / container / arrow (body → container)
-    const baseStyles = typeof styles === 'function' ? {} : styles ?? {};
+    const baseStyles = typeof tdStyles === 'function' ? {} : tdStyles ?? {};
     return {
       hermes: {
         color: tokenExt.colorWhite,
@@ -69,7 +60,7 @@ export default function Mixin(props: TableExtMixinProps) {
   );
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Table">
+    <ConfigProvider theme={themeConfig}>
       <TableExt
         tdTooltip={toolTipStyle}
         rowSelection={
@@ -81,9 +72,9 @@ export default function Mixin(props: TableExtMixinProps) {
             : undefined
         }
         {...restProps}
-        className={classes}
+        className={cx(styles.root, className)}
       />
-    </ThemeWrapper>
+    </ConfigProvider>
   );
 }
 

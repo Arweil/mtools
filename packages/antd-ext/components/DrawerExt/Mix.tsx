@@ -1,11 +1,11 @@
 import type { DrawerProps } from 'antd';
-import React, { useMemo } from 'react';
+import { ConfigProvider } from 'antd';
+import { useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
 import type { DrawerExtProps } from './DrawerExt';
 import DrawerExt from './DrawerExt';
-import { customStyle } from './ThemeHermes';
+import useStyles from './useStyles';
 
 export interface DrawerExtMixinProps extends DrawerExtProps {
   theme?: Theme;
@@ -23,19 +23,8 @@ export default function Mixin(props: DrawerExtMixinProps) {
     ...restProps
   } = props;
 
-  const {
-    classes,
-    themeConfig,
-    tokenExt,
-    theme: customTheme,
-  } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyle,
-      zeus: customStyle,
-    },
-  });
+  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
+  const { styles: stylesCx, cx } = useStyles({ theme: customTheme, tokenExt });
 
   // styles prop in antd v6 can be object or function; normalize to object for merging
   const stylesObj = typeof styles === 'function' ? {} : styles ?? {};
@@ -92,8 +81,13 @@ export default function Mixin(props: DrawerExtMixinProps) {
   };
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Drawer">
-      <DrawerExt {...buttonProps} {...restProps} styles={mergedStyles} rootClassName={classes} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <DrawerExt
+        {...buttonProps}
+        {...restProps}
+        styles={mergedStyles}
+        rootClassName={cx(stylesCx.root, className)}
+      />
+    </ConfigProvider>
   );
 }

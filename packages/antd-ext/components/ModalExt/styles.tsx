@@ -1,7 +1,7 @@
 import type { GlobalToken } from 'antd';
+import { css } from 'antd-style';
 import type { ThemeColor } from '../theme/type';
 import { mtPrefixCls } from '../utils/config';
-import { css } from '../utils/emotion';
 
 export const styles = (token: GlobalToken, prefixCls: string, tokenExt: Partial<ThemeColor>) => css`
   width: 360px !important;

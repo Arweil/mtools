@@ -1,35 +1,21 @@
-import React from 'react';
+import { ConfigProvider } from 'antd';
 import type { Theme } from '../ConfigProviderExt/context';
-import { useMapTheme } from '../utils';
+import useMapTheme from '../utils/useMapTheme';
 import type { LayoutExtProps } from './LayoutHermesExt';
 import LayoutHermesExt from './LayoutHermesExt';
 import LayoutZeusExt from './LayoutZeusExt';
-import { customStyleWithLayoutExt as customStyleWithHermesLayoutExt } from './ThemeHermes';
-import { customStyleWithLayoutExt as customStyleWithZeusLayoutExt } from './ThemeZeus';
 
 export interface LayoutExtMixinProps extends LayoutExtProps {
   theme?: Theme;
 }
 
 export default function Mixin(props: LayoutExtMixinProps) {
-  const { theme: customTheme, className, ...restProps } = props;
-  const { ThemeWrapper, classes, theme } = useMapTheme({
-    theme: customTheme,
-    className,
-    emotioncss: {
-      hermes: customStyleWithHermesLayoutExt,
-      zeus: customStyleWithZeusLayoutExt,
-    },
-    themeWrap: {},
-  });
+  const { theme: customTheme, ...restProps } = props;
+  const { themeConfig, theme } = useMapTheme({ theme: customTheme });
 
   return (
-    <ThemeWrapper>
-      {theme === 'zeus' ? (
-        <LayoutZeusExt {...restProps} className={classes} />
-      ) : (
-        <LayoutHermesExt {...restProps} className={classes} />
-      )}
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      {theme === 'zeus' ? <LayoutZeusExt {...restProps} /> : <LayoutHermesExt {...restProps} />}
+    </ConfigProvider>
   );
 }

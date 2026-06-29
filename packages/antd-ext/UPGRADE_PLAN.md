@@ -1,0 +1,864 @@
+# antd-ext v2.0 升级方案
+
+> 文档状态：**草稿 · 待审批**
+> 创建时间：2026-06-29
+> 最后更新：2026-06-29
+
+---
+
+## 目录
+
+1. [升级目标](#升级目标)
+2. [已确认的设计决策](#已确认的设计决策)
+3. [阶段一：antd v5 → v6 依赖升级](#阶段一antd-v5--v6-依赖升级)
+4. [阶段二：样式系统迁移（Emotion → antd-style）](#阶段二样式系统迁移emotion--antd-style)
+5. [阶段三：组件设计重构](#阶段三组件设计重构)
+6. [阶段四：单元测试](#阶段四单元测试)
+7. [版本计划](#版本计划)
+8. [跟进记录](#跟进记录)
+
+---
+
+## 升级目标
+
+| # | 目标 | 优先级 |
+|---|------|--------|
+| 1 | antd v5 → v6 | P0 |
+| 2 | 样式方案由 Emotion 迁移到 antd-style（antd 官方方案） | P0 |
+| 3 | 组件设计合理化重构，向下兼容合理属性，清理为兼容而兼容的冗余代码 | P1 |
+| 4 | 组件单元测试体系建立 | P1 |
+
+---
+
+## 已确认的设计决策
+
+以下决策在方案制定前已与项目负责人确认：
+
+| 决策点 | 决定 | 说明 |
+|--------|------|------|
+| `Base*` 系列导出 | **删除** | `BaseButtonExt`、`BaseSelectExt` 等不再对外导出，统一只暴露一个名称 |
+| `LayoutExt` 命名 | **LayoutV2 替代 LayoutExt** | 旧 `LayoutExt` 目录删除，`LayoutV2` 重命名为 `LayoutExt` 对外暴露 |
+| 样式方案 | **迁移到 antd-style** | 移除对 `@emotion/css`、`@emotion/react` 的直接依赖，改用 antd 官方推荐的 `antd-style` |
+| `ProSearchTable` | **删除** | 仅有类型定义未实现，直接从包中移除 |
+
+---
+
+## 阶段一：antd v5 → v6 依赖升级
+
+### 1.1 依赖版本变更
+
+| 包 | 当前版本 | 目标版本 | 类型 |
+|----|---------|---------|------|
+| `antd` | 5.25.4 | 6.5.0 | dependencies |
+| `@ant-design/icons` | 5.3.7 | 6.x（最新） | dependencies |
+| `@ant-design/cssinjs` | 1.18.2 | 2.x（antd v6 内置依赖） | 评估是否保留直接依赖 |
+| `@ant-design/colors` | 7.0.2 | 8.x（antd v6 依赖） | dependencies |
+| `rc-resize-observer` | ^1.4.0 | 迁移到 `@rc-component/resize-observer` | dependencies |
+
+**新增依赖：**
+
+| 包 | 版本 | 说明 |
+|----|------|------|
+| `antd-style` | 4.1.0 | 替代 Emotion 的样式方案（peerDep: antd >= 6.0.0） |
+
+**移除依赖：**
+
+| 包 | 原因 |
+|----|------|
+| `@emotion/css` | 由 antd-style 间接引入，移除直接依赖 |
+| `@emotion/react` | 同上 |
+| `@emotion/hash` | 同上 |
+| `classnames` | antd-style 的 `cx` 函数替代；antd v6 内部也换用了 `clsx` |
+
+### 1.2 antd v6 主要 Breaking Changes
+
+> 来源：[官方迁移指南](https://ant.design/docs/react/migration-v6/)
+
+**运行环境：**
+- React 最低版本要求 18+（当前 peerDeps `>=18.0.0` 已符合，无需改动）
+- 删除了 IE11 兼容代码
+- CSS Variables 默认启用
+
+**API 层面（已废弃 API 全部移除）：**
+
+| 影响组件 | 变更内容 | antd-ext 受影响处 |
+|---------|---------|-----------------|
+| 全部 | v5 中标记 `@deprecated` 的 prop 全部移除 | 需逐组件排查用法 |
+| icons | 部分图标重命名或移除 | `icon.ts` 全量重导出，需校验 |
+| `@ant-design/cssinjs` | 1.x → 2.x，`StyleProvider`、token API 有变化 | `usePrefixCls`、`useTokenExt` 需适配 |
+
+**样式系统：**
+- CSS Variables 默认开启，`token.colorPrimary` 等值在 CSS 中可通过 `var(--ant-color-primary)` 访问
+- 对我们自己的样式（通过 className/emotion）基本透明，但需验证 `theme.useToken()` 返回值格式
+
+### 1.3 实施步骤
+
+```
+Step 1  升级 antd 及 @ant-design/icons
+Step 2  修复 TypeScript 类型错误（通常来自 deprecated API 移除）
+Step 3  检查 icon.ts 全量重导出——有无图标被重命名或移除
+Step 4  运行 `npm run build`，确保构建通过
+Step 5  用 examples 目录下的示例验证所有组件的基本渲染
+```
+
+### 1.4 验收标准
+
+- [ ] `npm run build` 无报错
+- [ ] TypeScript 类型检查无错误
+- [ ] 全量 examples 可正常渲染
+- [ ] 无 console.error/console.warn 异常
+
+---
+
+## 阶段二：样式系统迁移（Emotion → antd-style）
+
+### 2.1 现状分析
+
+当前样式链路（41 个文件使用 emotion）：
+
+```
+组件 Mix.tsx
+  ↓
+useMapTheme({ emotioncss: { hermes: (token, prefixCls, tokenExt) => css`...` } })
+  ↓
+emotion css 模板字符串 → 返回 className 字符串
+  ↓
+classNames(userClassName, emotionClassName) → 应用到组件 className
+```
+
+核心问题：
+- `emotion.ts` 创建自定义 emotion 实例（`createEmotion`），样式注入机制与 antd v6 CSS Variables 体系独立
+- `useTheme` 来自 `@emotion/react`，与组件主题无实际关联（是一处无意义调用）
+- 函数签名 `(token, prefixCls, tokenExt) => css``  散落在 40+ 个样式文件中，耦合度高
+
+### 2.2 新样式方案：antd-style
+
+**选型依据：**
+- antd 官方维护，peerDep 要求 `antd >= 6.0.0`，与目标版本完全对齐
+- 提供 `createStyles` API，与当前 emotion 模式的迁移成本最低
+- 底层仍依赖 emotion，但我们不再直接使用 emotion API，实现解耦
+- 与 antd `theme.useToken()` 深度集成，CSS Variables 模式下性能更佳
+
+### 2.3 主题切换机制（核心前提）
+
+`antd-ext` 的样式系统本质上是一套**双主题切换方案**：Hermes 和 Zeus 是两种独立的设计风格，不是简单的换色。整个链路的核心就是根据当前激活的主题决定渲染哪套样式。
+
+**主题切换链路（现有）：**
+```
+ConfigProviderExt(themeExt="hermes")
+  → AntdExtGlobalContext 传递 themeExt
+    → useMapTheme 读取 themeExt，决定调用 emotioncss.hermes 还是 emotioncss.zeus
+      → 生成对应主题的 className 注入组件
+```
+
+**组件级覆盖：**
+```
+<ButtonExt theme="zeus" />  // 组件级 theme prop 优先于全局 themeExt
+```
+
+这一机制在迁移后必须完整保留，核心是两点：
+1. **`useMapTheme` 必须保留 `theme` 出参**，作为"当前激活主题"的单一数据源
+2. **每个组件的 `useStyles` 必须接收 `theme`**，用来决定走哪套样式分支
+
+---
+
+### 2.4 新样式架构设计
+
+#### 核心变化：样式函数改为 `createStyles` Hook
+
+**迁移前（每个 ThemeXxx.tsx）：**
+```typescript
+// ButtonExt/ThemeHermes.tsx
+export const customStyle = (
+  token: GlobalToken,
+  prefixCls: string,
+  tokenExt: Partial<ThemeColor>,
+) => css`
+  .${prefixCls}-btn-default {
+    color: ${tokenExt.colorBlackL1};
+    &:hover { background: ${tokenExt.colorGreyL5}; }
+  }
+`;
+```
+
+**迁移后（合并为组件专属 useStyles，theme 作为必传参数）：**
+```typescript
+// ButtonExt/useButtonExtStyles.ts
+import { createStyles } from 'antd-style';
+import type { Theme } from '../ConfigProviderExt/context';
+import type { ThemeColor } from '../theme/type';
+
+const useButtonExtStyles = createStyles(
+  (
+    { token, css, prefixCls },
+    { theme, tokenExt }: { theme: Theme; tokenExt: Partial<ThemeColor> },
+  ) => ({
+    root: css`
+      // 两个主题共用的结构样式
+      min-width: 74px;
+
+      // 颜色差异：tokenExt 已按主题选好色值，直接使用
+      .${prefixCls}-btn-default {
+        color: ${tokenExt.colorBlackL1};
+        &:hover { background: ${tokenExt.colorGreyL5}; }
+      }
+
+      // 有结构差异时，在此分支（hermes/zeus 风格真正不同的地方）
+      ${theme === 'zeus' ? css`
+        .${prefixCls}-btn-primary { border-radius: 2px; }
+      ` : css`
+        .${prefixCls}-btn-primary { border-radius: 6px; }
+      `}
+    `,
+  }),
+);
+
+export default useButtonExtStyles;
+```
+
+**在组件中使用：**
+```typescript
+// ButtonExt/index.tsx（Mix 逻辑内联，不再单独 Mix.tsx）
+const { theme, tokenExt } = useMapTheme({ theme: props.theme });
+const { styles } = useButtonExtStyles({ theme, tokenExt });
+<ButtonExt className={styles.root} {...rest} />
+```
+
+#### useMapTheme 重构后的职责
+
+迁移后 `useMapTheme` 从"样式生成器"变回它本来应该是的东西——**主题元信息提供者**：
+
+```typescript
+// 迁移后的 useMapTheme
+export default function useMapTheme(props: { theme?: Theme }) {
+  const { themeExt } = useContext(AntdExtGlobalContext);
+
+  // 组件级 theme prop 优先于全局 themeExt，这是切换机制的关键
+  const finTheme = props.theme || themeExt;
+
+  const tokenExt = useTokenExt(finTheme);   // 按主题取对应色值
+  const { token } = antdTheme.useToken();   // antd 全局 token
+  const themeConfig = createThemeConfig(finTheme, tokenExt); // antd ConfigProvider 配置
+
+  return { theme: finTheme, tokenExt, token, themeConfig };
+}
+```
+
+原来由 `useMapTheme` 负责的 `emotioncss` 调用、`classes` 拼接、`ThemeWrapper` 渲染，全部下沉到各组件自己的 `useStyles` 和组件内部。`useMapTheme` 的返回值精简为 `{ theme, tokenExt, token, themeConfig }`，职责清晰。
+
+#### 动态样式（FormItemExt 场景）
+
+对于需要运行时计算的动态值（如 `offsetX`），使用 `createStyles` 的 params 参数：
+
+```typescript
+const useFormItemExtStyles = createStyles(
+  ({ css, prefixCls }, { theme, tokenExt, offsetX }: { theme: Theme; tokenExt: Partial<ThemeColor>; offsetX: number }) => ({
+    picker: css`
+      .${prefixCls}-picker-range-arrow {
+        margin-left: ${offsetX * -1}px;
+      }
+    `,
+  }),
+);
+// 组件内：const { styles } = useFormItemExtStyles({ theme, tokenExt, offsetX });
+```
+
+### 2.5 ThemeHermes / ThemeZeus 文件的处理
+
+当前每个组件有独立的 `ThemeHermes.tsx`（个别有 `ThemeZeus.tsx`），迁移后统一合并为一个 `useStyles.ts`，内部通过 `theme` 参数处理两套主题：
+
+| 迁移前 | 迁移后 |
+|--------|--------|
+| `ButtonExt/ThemeHermes.tsx` | `ButtonExt/useStyles.ts`（含 hermes/zeus 分支） |
+| `DrawerExt/ThemeHermes.tsx` | `DrawerExt/useStyles.ts` |
+| `LayoutV2/styles/layoutHermes.ts` | `LayoutExt/styles/useStyles.ts` |
+| `LayoutV2/styles/layoutZeus.ts` | 合并进同一文件 |
+| … | … |
+
+**合并原则：**
+- hermes/zeus 样式相同的部分（当前代码中大量存在）：直接合并为公共样式，通过 `tokenExt` 色值区分
+- hermes/zeus 有真实结构差异的部分：保留 `theme === 'zeus'` 分支，明确标注
+
+### 2.6 工具函数清理
+
+| 文件 | 处理方式 |
+|------|---------|
+| `utils/emotion.ts` | 删除 |
+| `utils/useMapTheme.tsx` | 重构（简化，移除 emotioncss 相关逻辑） |
+| `utils/usePrefixCls.tsx` | 保留，适配 antd v6 的 `ConfigProvider.ConfigContext` |
+| `utils/useTokenExt.tsx` | 保留，轻微调整 default 主题的 token 逻辑 |
+
+### 2.7 迁移影响范围
+
+| 类别 | 文件数 | 说明 |
+|------|--------|------|
+| 样式文件（ThemeHermes/ThemeZeus/styles） | ~15 | 改写为 `createStyles` |
+| 组件文件（直接调用 `css` 模板） | ~12 | 改写为 `createStyles` 或 style prop |
+| LayoutV2 样式文件 | 4 | 改写为 `createStyles` |
+| 工具文件 | 3 | `emotion.ts` 删除，`useMapTheme` 重构 |
+
+### 2.8 验收标准
+
+- [ ] `@emotion/css`、`@emotion/react`、`@emotion/hash` 不在 `package.json` dependencies 中
+- [ ] `npm run build` 无报错
+- [ ] 主题（hermes/zeus/default）切换效果与迁移前视觉一致
+
+---
+
+## 阶段三：组件设计重构
+
+### 3.1 新组件目录标准结构
+
+v2.0 废弃现有的 `Base*.tsx` + `Mix.tsx` + `ThemeHermes.tsx` 三层模式，统一为单组件文件结构：
+
+```
+ComponentExt/
+├── index.tsx          # 唯一组件文件（含主题逻辑，替代原 Base + Mix）
+├── useStyles.ts       # antd-style createStyles（替代原 ThemeHermes/ThemeZeus）
+├── types.ts           # 类型定义（复杂组件，如 LayoutExt、ModalExt）
+└── __tests__/
+    └── ComponentExt.test.tsx
+```
+
+**迁移对照：**
+
+| 原文件 | 新文件 | 说明 |
+|--------|--------|------|
+| `ButtonExt/ButtonExt.tsx` | → 合并入 `ButtonExt/index.tsx` | 逻辑不变 |
+| `ButtonExt/Mix.tsx` | → **删除** | 职责并入 index.tsx |
+| `ButtonExt/ThemeHermes.tsx` | → `ButtonExt/useStyles.ts` | 重写为 createStyles |
+| `ButtonExt/index.ts` | → `ButtonExt/index.tsx` | 现在是组件本体 |
+
+**新 index.tsx 的职责：**
+- 直接声明 `theme?: Theme` prop
+- 调用 `useMapTheme({ theme: props.theme })` 获取 `{ theme, tokenExt, themeConfig }`
+- 调用 `useStyles({ theme, tokenExt })` 获取 `styles`
+- 用 `styles.root` 作为 className
+- 用 antd `ConfigProvider` 做局部 token 覆盖（取代 ThemeWrapper）
+
+---
+
+### 3.2 导出清理（Breaking Change）
+
+#### Outline 变体合并（重要重构）
+
+**现状问题：** 每个组件都有一个独立的 `*OutLine*` 变体（`InputOutLineExt`、`SelectOutLineExt` 等），通过导出两个组件来区分"普通"和"Outline 样式"，造成组件数量膨胀（6 个额外组件）。
+
+**新方案：** 为支持 Outline 的组件统一增加 `variant` 和 `label` 两个 prop：
+
+```typescript
+// 普通模式（不变）
+<InputExt placeholder="请输入" />
+
+// Outline 模式，无 label（只有外框，无标签列）
+<InputExt variant="outline" />
+
+// Outline 模式，有 label（左侧 label + 右侧控件）
+<InputExt variant="outline" label="用户名" isRequired />
+```
+
+**Props 设计：**
+```typescript
+// 所有支持 outline 的组件新增以下 props
+interface OutlineProps {
+  variant?: 'outline';    // 不传则为普通模式
+  label?: string;         // 有则渲染左侧 label 列，无则只渲染外框
+  isRequired?: boolean;   // 搭配 label 使用，展示必填标记
+}
+```
+
+**`OutLineWrapper` 内部逻辑调整：** `label` 改为可选，根据是否传入决定渲染结构：
+
+```tsx
+// 有 label：两列布局
+{label ? (
+  <Row className={outlineClass}>
+    <Col className="label-col"><label>{label}</label></Col>
+    <Col className="control-col">{children}</Col>
+  </Row>
+) : (
+  // 无 label：仅外框
+  <div className={outlineClass}>{children}</div>
+)}
+```
+
+**涉及组件：** `InputExt`、`SelectExt`、`DatePickerExt`（含 `.RangePicker`）、`ProInputNumber`、`RangeNumberExt`
+
+**删除的独立组件：**
+
+| 删除 | 迁移方式 |
+|------|---------|
+| `InputOutLineExt` | `<InputExt variant="outline" label="..." />` |
+| `SelectOutLineExt` | `<SelectExt variant="outline" label="..." />` |
+| `DatePickerOutLineExt` | `<DatePickerExt variant="outline" label="..." />` |
+| `RangePickerOutLineExt` | `<DatePickerExt.RangePicker variant="outline" label="..." />` |
+| `RangeNumberOutLineExt` | `<RangeNumberExt variant="outline" label="..." />` |
+| `ProInputNumberOutLine` | `<ProInputNumber variant="outline" label="..." />` |
+
+同时删除 `components/OutLineWrapper/` 目录下已无用的独立文件，`OutLineWrapper` 逻辑直接内联到各组件的实现中（或作为内部共享模块保留）。
+
+---
+
+#### 移除 `Base*` 系列导出
+
+```typescript
+// 目标：index.ts 只有一套清晰命名
+export {
+  ButtonExt, SelectExt, InputExt, DrawerExt,
+  TableExt, TreeExt, UploadExt, CascaderExt,
+  DatePickerExt, RadioGroupExt, FormItemExt,
+  ProInputNumber, RangeNumberExt, ModalExt,
+  ConfigProviderExt, LayoutExt, notificationExt,
+  // 工具
+  locale, Theme,
+};
+export * from 'antd';
+```
+
+移除的导出：`BaseButtonExt`、`BaseSelectExt`、`BaseDrawerExt`、`BaseTableExt`、`BaseInputExt`、`BaseProInputNumber`、`BaseRangeNumberExt`、`BaseLayoutExt`、`BaseCascaderExt`、`BaseTreeExt`、`BaseUploadExt`
+
+> **`OutLineWrapper`**：保持包内使用，不对外导出。
+>
+> **`useLayout`**：不单独导出。`useLayout` 消费 `LayoutContext`，而该 Context 的 Provider 只在 `LayoutExt` 内部挂载，在 `LayoutExt` 树之外调用只会拿到空函数。其正确使用方式是通过 `LayoutExt.useLayout()`，作为静态属性强绑定到组件，防止误用。
+
+#### LayoutExt 整合
+
+```
+删除：components/LayoutExt/ 整个目录
+重命名：components/LayoutV2/ → components/LayoutExt/
+更新：index.ts 中只导出 LayoutExt（useLayout 挂载为静态属性，不单独导出）
+```
+
+#### ProSearchTable 删除
+
+```
+删除：components/ProSearchTable/ 整个目录
+```
+
+---
+
+### 3.3 ConfigProviderExt 重构（全局状态 + StyleProvider）
+
+#### 问题
+`globalThemeExt` 是模块级可变变量，在同一进程多实例/SSR 场景下互相污染；`ModalExt`、`Notification` 静态方法依赖它读取主题。
+
+#### 方案
+
+**① 移除模块级变量，主题完全走 Context**
+
+ConfigProviderExt 只负责提供 Context，不维护全局可变状态。内部同时包裹 antd-style 的 `StyleProvider`：
+
+```typescript
+const ConfigProviderExt: React.FC<ConfigProviderExtProps> = ({
+  themeExt = 'hermes',
+  tokenExt,
+  children,
+  ...antdConfigProps
+}) => {
+  const mergedTokenExt = useMemo(
+    () => mergeTokenExt(themeExt, tokenExt),
+    [themeExt, tokenExt],
+  );
+
+  return (
+    <AntdExtGlobalContext.Provider value={{ themeExt, mergedTokenExt }}>
+      <StyleProvider>  {/* antd-style StyleProvider，支持 SSR/CSS 提取 */}
+        <ConfigProvider theme={createAntdTheme(themeExt, mergedTokenExt)} {...antdConfigProps}>
+          {children}
+        </ConfigProvider>
+      </StyleProvider>
+    </AntdExtGlobalContext.Provider>
+  );
+};
+```
+
+**② 静态方法（ModalExt / Notification）的主题问题**
+
+静态方法调用时不在 React 渲染树中，无法读 Context，这是根本限制。解决方案：
+
+- 静态方法接受可选的 `theme` 参数，显式传入
+- 不传时默认使用 `'hermes'`（最常用主题），行为明确可预期
+- **删除** `ConfigProviderExt.config()` 静态方法（v2.0 直接移除，不保留 deprecated 过渡）
+- 推荐使用场景改为 hook 版本（`ModalExt.useModal()`、`notificationExt.useNotification()`），Context 自动感知主题
+
+```typescript
+// 静态调用，明确传 theme
+ModalExt.confirm({ theme: 'zeus', title: '确认', content: '...' });
+
+// 推荐：hook 版本，自动跟随 ConfigProviderExt 主题
+const { modal } = ModalExt.useModal();
+modal.confirm({ title: '确认', content: '...' });
+```
+
+---
+
+### 3.4 ThemeWrapper 重新定位
+
+原 `ThemeWrapper` 是一个包裹局部 `ConfigProvider` 的组件，用于在不影响全局的情况下覆盖 antd 组件级 token。
+
+**v2.0 处理：**
+- 删除 `theme/ThemeWrapper.tsx` 独立文件
+- 该职责直接在各组件的 `index.tsx` 中内联：对需要局部 token 覆盖的组件，直接在 render 里包一层 antd `ConfigProvider`
+- 无需统一抽象，因为每个组件的覆盖需求各不相同
+
+---
+
+### 3.5 `default` 主题语义明确
+
+**现状：** `useTokenExt` 中 `default` 分支复用 `hermesToken`，语义不明。
+
+**v2.0 定义：** `default` = 不注入任何自定义颜色，`tokenExt` 返回空对象 `{}`，组件完全使用 antd 原生 token 和样式，`useStyles` 中的 `tokenExt` 插值降级为 antd token 值。
+
+```typescript
+// useTokenExt.ts
+const tokenExt = {
+  hermes: { ...hermesToken, ...mergedTokenExt },
+  zeus: { ...zeusToken, ...mergedTokenExt },
+  default: {},  // 明确：不注入任何自定义颜色
+}[customTheme ?? themeExt ?? 'hermes'];
+```
+
+---
+
+### 3.6 工具层清理
+
+#### `utils/useId.ts` → React 18 内置 `useId`
+
+**问题：** 当前实现在 SSR/测试环境返回固定值 `'TEST_OR_SSR'`，多实例共享 className 是潜在 Bug。
+
+```typescript
+// 直接用 React 18 内置 hook
+import { useId } from 'react';
+// 删除 utils/useId.ts
+```
+
+#### `useDebounceFn` - 移除 lodash 隐式依赖
+
+**问题：** `import debounce from 'lodash/debounce'` 但 `package.json` 没有声明 lodash。
+
+**方案：** 原生实现防抖，去掉 lodash 依赖（antd v6 内部用 `throttle-debounce` 但那是它的依赖，不是我们的）：
+
+```typescript
+// 10 行原生实现，移除 lodash 依赖
+function useDebounceFn<T extends (...args: any[]) => any>(fn: T, delay = 300) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fnRef = useRef(fn);
+  fnRef.current = fn;
+
+  return useCallback((...args: Parameters<T>) => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => fnRef.current(...args), delay);
+  }, [delay]);
+}
+```
+
+---
+
+### 3.7 TableExt 修复
+
+#### summary 函数签名兼容
+
+**问题：** 当前 `summary` prop 新增了 `fetching` 参数，破坏了 antd 原有 `summary` 类型。
+
+**修复：** 新增独立 prop，`summary` 恢复为 antd 原生签名：
+
+```typescript
+summary?: TableProps<DataType>['summary'];         // 恢复为 antd 原生
+summaryWithLoading?: (data: DataType[], fetching: boolean) => React.ReactNode; // 新增
+```
+
+#### 骨架屏逻辑简化
+
+4 个 state 变量 + 多个 useMemo 改为单一状态机：
+
+```typescript
+type SkeletonState = 'idle' | 'loading' | 'fading' | 'done';
+const [skeletonState, setSkeletonState] = useState<SkeletonState>('idle');
+```
+
+---
+
+### 3.8 SelectExt relLabel 隔离
+
+**问题：** 内部字段 `relLabel` 以字符串 key 混入用户数据，同名字段会被覆盖。
+
+**修复：**
+```typescript
+const REL_LABEL = Symbol('relLabel'); // Symbol key，不会与用户字段冲突
+(item as any)[REL_LABEL] = computedLabel;
+```
+
+---
+
+### 3.9 LayoutExt（原 LayoutV2）修复与重构
+
+#### useLayout 挂载为静态属性
+
+`useLayout` 只能在 `LayoutExt` 的渲染树内有效，不应作为独立 hook 暴露（在外部调用只会拿到空函数）。正确做法是挂到 `LayoutExt` 静态属性上，明确使用契约：
+
+```typescript
+const LayoutExt = (props: LayoutProps) => { ... };
+LayoutExt.useLayout = useLayout; // 静态属性，不从 index.ts 单独导出
+export default LayoutExt;
+
+// 消费方式
+const { activeMenu, addTab } = LayoutExt.useLayout();
+```
+
+#### useMenu.ts 545 行巨型 Hook 拆分
+
+当前 `useMenu.ts` 混合了五种职责，拆分为独立 hooks：
+
+| 新 Hook | 职责 |
+|---------|------|
+| `useNavState` | 导航栏激活状态 |
+| `useTabBar` | Tab 栏增删改 |
+| `useMenuTree` | DFS 遍历、路径查找工具函数 |
+| `useRouterSync` | 路由同步（history/popstate） |
+| `useMenu` | 组合以上 hooks，对外提供最终 API |
+
+---
+
+### 3.10 ModalExt 类型修复
+
+```typescript
+const ModalExt: React.FC<ModalExtProps> & {
+  useModal: typeof useModal;
+  confirm: (props: ModalFuncPropsExt) => ReturnType<typeof modal>;
+  info: (props: ModalFuncPropsExt) => ReturnType<typeof modal>;
+  success: (props: ModalFuncPropsExt) => ReturnType<typeof modal>;
+  warning: (props: ModalFuncPropsExt) => ReturnType<typeof modal>;
+  error: (props: ModalFuncPropsExt) => ReturnType<typeof modal>;
+} = (props) => { ... };
+```
+
+---
+
+### 3.11 FormItemExt 重构
+
+**问题：** `window.resize` 事件 + 大量 `querySelector` 查询，性能差且对 DOM 结构强依赖。
+
+**方案：**
+- 用浏览器原生 `ResizeObserver` 替代 `window.resize`（无需额外包，现代浏览器全部支持）
+- 先评估 antd v6 Form 的内置对齐能力是否已覆盖 `FormItemExt` 的使用场景
+  - 若已覆盖 → 废弃 `FormItemExt`，引导迁移到 antd 原生方案
+  - 若未覆盖 → 保留但重构，用 `ResizeObserver` + `data-id` 属性替代 class 名查询
+
+---
+
+### 3.12 RangeNumberExt - 内部 API 风险
+
+**问题：** `RangeNumberExt.tsx` 使用了 antd 内部 API `FormItemInputContext`，此 API 不在 antd 公开文档中，v6 升级时可能变更。
+
+**Phase 1 时验证：** 确认 antd v6 中 `FormItemInputContext` 是否仍然可用；若不可用，改为直接接受 `validateStatus` prop。
+
+---
+
+### 3.13 DatePickerExt/Mix.tsx 拆分
+
+当前 222 行文件包含 8 种 Picker 变体，维护困难。拆分为：
+
+```
+DatePickerExt/
+├── index.ts          # 统一导出
+├── DatePickerExt.tsx # DatePicker 主变体
+├── RangePickerExt.tsx
+├── DatePickerOutLineExt.tsx
+├── RangePickerOutLineExt.tsx
+└── useStyles.ts      # 共用样式
+```
+
+其余 Picker 变体（MonthPicker、YearPicker 等）评估实际使用率，若无实际使用则不再导出。
+
+---
+
+### 3.14 组件生成器模板更新
+
+`generateFile.mjs` 当前模板生成旧的三层结构。v2.0 后更新模板：
+
+- 删除 `Mix.tsx.tpl`、`ThemeHermes.tsx.tpl`
+- 新增 `index.tsx.tpl`（含主题逻辑）、`useStyles.ts.tpl`
+
+---
+
+### 3.15 弃用代码清理汇总
+
+| 内容 | 文件 | 处理 |
+|------|------|------|
+| `Notification.setTheme()` | `Notification/index.tsx` | 删除 |
+| `ConfigProviderExt.config()` | `ConfigProviderExt.tsx` | 删除（不保留） |
+| `globalThemeExt` 模块变量 | `ConfigProviderExt.tsx` | 删除 |
+| `useTheme` from `@emotion/react` | `useMapTheme.tsx` | 删除 |
+| `utils/useId.ts` | `utils/useId.ts` | 删除，改用 `React.useId` |
+| `theme/ThemeWrapper.tsx` | `theme/ThemeWrapper.tsx` | 删除 |
+| 旧 `LayoutExt/` 目录 | `components/LayoutExt/` | 删除 |
+| `ProSearchTable/` 目录 | `components/ProSearchTable/` | 删除 |
+| `utils/emotion.ts` | `utils/emotion.ts` | 删除 |
+
+---
+
+### 3.16 组件重构范围汇总
+
+| 组件/模块 | 重构类型 | 优先级 |
+|---------|---------|--------|
+| 所有组件 | 目录结构统一化（废弃 Base*/Mix 模式） | P0 |
+| 所有组件 | 样式迁移（随阶段二推进） | P0 |
+| `ConfigProviderExt` | 全局状态移除 + StyleProvider 集成 | P0 |
+| `TableExt` | summary 签名修复 + 骨架屏简化 | P0 |
+| `LayoutExt`（原 LayoutV2） | 重命名 + useLayout 挂载 + useMenu 拆分 | P0 |
+| `utils/useId` | 替换为 React.useId | P0 |
+| `useDebounceFn` | 移除 lodash 隐式依赖 | P0 |
+| `ModalExt` | 类型修复 + 静态方法明确 theme 参数 | P1 |
+| `SelectExt` | relLabel 隔离 | P1 |
+| `FormItemExt` | 性能重构或废弃 | P1 |
+| `Notification` | 删除 setTheme + 静态方法明确 theme 参数 | P1 |
+| `DatePickerExt` | Mix.tsx 拆分 | P1 |
+| `RangeNumberExt` | FormItemInputContext 内部 API 风险处理 | P1 |
+| `generateFile.mjs` | 模板更新 | P1 |
+
+---
+
+## 阶段四：单元测试
+
+### 4.1 技术选型
+
+| 工具 | 选择 | 理由 |
+|------|------|------|
+| 测试框架 | **Vitest** | 与 Vite/father 生态契合，速度快，配置简单 |
+| React 渲染 | **@testing-library/react** | 行业标准，推荐测试行为而非实现 |
+| 用户交互 | **@testing-library/user-event** | 模拟真实用户操作 |
+| Matcher | **@testing-library/jest-dom** | 增强 DOM 断言 |
+| 组件隔离 | Vitest 内置 jsdom | 无需额外配置浏览器环境 |
+
+### 4.2 测试配置文件
+
+**新增文件：**
+
+```
+packages/antd-ext/
+├── vitest.config.ts          # vitest 配置
+├── tests/
+│   └── setup.ts              # 全局 setup（jest-dom、antd ConfigProvider mock 等）
+```
+
+**vitest.config.ts：**
+```typescript
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+    globals: true,
+    css: true,
+  },
+});
+```
+
+**package.json scripts 新增：**
+```json
+{
+  "test": "vitest run",
+  "test:watch": "vitest",
+  "test:coverage": "vitest run --coverage"
+}
+```
+
+### 4.3 测试优先级与覆盖目标
+
+**P0 — 核心逻辑（必须覆盖）：**
+
+| 组件/模块 | 测试重点 |
+|---------|---------|
+| `ButtonExt` | 异步 onClick loading 状态、防抖、onClick 报错不影响 loading 状态恢复 |
+| `TableExt` | 骨架屏状态机（idle→loading→done）、列 hidden 过滤、summary 参数兼容 |
+| `ProInputNumber` | formatNumber 边界值（负数、小数精度、千分位、超大数字、空值） |
+| `useTokenExt` | 主题切换时 token 返回值正确、组件级 theme 优先于全局 themeExt |
+| `ConfigProviderExt` | Context 主题正确传递、themeExt 变化时子组件响应 |
+
+**P1 — 功能逻辑（应当覆盖）：**
+
+| 组件/模块 | 测试重点 |
+|---------|---------|
+| `SelectExt` | dataMap 转 options、multipleCheckbox 渲染、relLabel Symbol 不泄露 |
+| `ModalExt` | 静态 confirm 方法、useModal hook 正常调用 |
+| `RangeNumberExt` | 最小/最大值约束、两个输入框联动 |
+| `FormItemExt` | 子组件识别（Select/Input/DatePicker 等）、props 注入正确 |
+| `useMapTheme` | theme 优先级（组件级 > 全局）、tokenExt 按主题正确返回 |
+| `useMenuTree` (拆分后) | DFS 查找路径、最近菜单匹配、菜单标签处理 |
+
+**P2 — 渲染覆盖（有余力覆盖）：**
+
+- `DrawerExt`：okText/cancelText 渲染、页脚按钮点击
+- `TreeExt`：右键菜单渲染
+- `UploadExt`：文件类型识别、预览渲染
+- `LayoutExt`：菜单渲染、主题切换
+
+### 4.4 测试约定
+
+- 测试文件放在对应组件目录下的 `__tests__/` 子目录，命名为 `ComponentName.test.tsx`
+- 不测试 DOM 结构细节，只测试行为和状态
+- Mock antd 组件时用 `@testing-library/react` 的 wrapper 包 `ConfigProvider`
+- 不追求 100% 覆盖率，目标是高价值覆盖
+
+---
+
+## 版本计划
+
+| 版本 | 内容 | 发布条件 |
+|------|------|---------|
+| **2.0.0-alpha.1** | 阶段一完成（antd v6 升级） | build 通过，examples 可渲染 |
+| **2.0.0-alpha.2** | 阶段二完成（样式系统迁移） | 视觉回归测试通过 |
+| **2.0.0-beta.1** | 阶段三完成（组件重构） | 关键 Bug 修复验证 |
+| **2.0.0** | 阶段四完成（单元测试） | P0 测试全部通过 |
+
+**对消费者的影响说明（2.0.0 Breaking Changes 清单）：**
+
+1. `antd` peerDependency 要求升级到 v6
+2. 移除所有 `Base*` 系列导出（`BaseButtonExt` 等共 11 个）
+3. 移除所有独立 `OutLine` 变体组件（共 6 个），改用 `variant="outline"` + 可选 `label` prop
+4. `LayoutExt` 现在指向原 `LayoutV2`（旧 `LayoutExt` 完全移除）
+5. `ProSearchTable` 不再导出
+6. `Notification.setTheme()` 移除
+7. `ConfigProviderExt.config()` 静态方法移除
+8. `TableExt` 的 `summary` prop 签名恢复为 antd 原生，加载状态通过新增 `summaryWithLoading` 传递
+9. `ModalExt` / `notificationExt` 静态方法需显式传 `theme` 参数（不传默认 `'hermes'`）
+10. `default` 主题行为变更：不再继承 hermes 颜色，返回 antd 原生 token
+
+---
+
+## 跟进记录
+
+> 每次重要进展追加到此处，格式：`## YYYY-MM-DD 内容`
+
+### 2026-06-29 方案初稿
+
+- 完成代码库全量探索（22 个组件，41 个 emotion 文件）
+- 确认设计决策（Base* 移除、LayoutExt 整合、ProSearchTable 删除、antd-style 替代 emotion）
+- 方案草稿提交审批
+
+### 2026-06-29 阶段一完成：antd v6 依赖升级
+
+**依赖变更：**
+- `antd` 5.25.4 → 6.5.0
+- `@ant-design/icons` 5.3.7 → 6.3.2
+- `@ant-design/colors` 7.0.2 → 8.0.1
+- `@ant-design/cssinjs` → 移除直接依赖（antd v6 内置）
+- `rc-resize-observer` → 移除（改用原生 ResizeObserver，阶段三清理调用处）
+- `antd-style` 4.1.0 → 新增
+
+**修复的 Breaking Changes：**
+
+| 文件 | 变更内容 |
+|------|---------|
+| `locale/interface.ts` | `rc-pagination` → `@rc-component/pagination`；`LocaleExt.Pagination` 改为可选 |
+| `ProInputNumber/ProInputNumber.tsx` | `rc-input-number` → `@rc-component/input-number` |
+| `DrawerExt/Mix.tsx` | `styles` prop 在 v6 可为函数，规范化处理再展开 |
+| `TableExt/Mix.tsx` | Tooltip `styles.body` → `styles.container`（v6 语义 key 变更） |
+
+**验证结果：**
+- ✅ `npm run build` 通过（238 个文件编译成功）
+- ✅ antd v6 核心 API 全部存在
+- ✅ `@ant-design/icons` v6 所用图标全部存在
+- ✅ `FormItemInputContext` 在 antd v6 中仍存在（RangeNumberExt 风险解除）
+

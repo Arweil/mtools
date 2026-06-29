@@ -1,14 +1,14 @@
-import type { GlobalToken, TooltipProps } from 'antd';
-import c from 'classnames';
-import React, { useMemo } from 'react';
+import type { TooltipProps } from 'antd';
+import { ConfigProvider } from 'antd';
+import { useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
 import useTokenExt from '../utils/useTokenExt';
 import type { SelectExtProps } from './SelectExt';
 import SelectExt from './SelectExt';
 import type { SelectOutLineExtProps } from './SelectOutLineExt';
 import SelectOutLineExt from './SelectOutLineExt';
+import useStyles from './useStyles';
 
 export function useSelectTooltipStyle(data: { theme?: Theme; tooltip?: TooltipProps }) {
   const { theme, tooltip } = data;
@@ -38,72 +38,30 @@ export function useSelectTooltipStyle(data: { theme?: Theme; tooltip?: TooltipPr
   return tooltipStyle;
 }
 
-export function useSelectExtPopupStyle(data: {
-  token: GlobalToken;
-  prefix: string;
-  popupClassName?: string;
-  theme?: Theme;
-}) {
-  const { popupClassName, theme } = data;
-  const popupStyle = useMemo(
-    () =>
-      ({
-        hermes: c(
-          popupClassName,
-          // customStyleWithPopup(token, prefix),
-        ),
-        zeus: c(
-          popupClassName,
-          // customStyleWithPopup(token, prefix),
-        ),
-        default: '',
-      }[theme]),
-    [theme, popupClassName],
-  );
-
-  return popupStyle;
-}
-
 export interface SelectExtMixinProps extends SelectExtProps {
   theme?: Theme;
 }
 
 export function MixinSelectExt(props: SelectExtMixinProps) {
   const { className, theme, tooltip, popupClassName, ...restProps } = props;
-  const {
-    classes,
-    themeConfig,
-    theme: customTheme,
-    token,
-    prefix,
-  } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {},
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   const tooltipStyle = useSelectTooltipStyle({
-    theme: customTheme,
+    theme: finTheme,
     tooltip,
   });
 
-  const popupStyle = useSelectExtPopupStyle({
-    token,
-    prefix,
-    popupClassName,
-    theme: customTheme,
-  });
-
   return (
-    <ThemeWrapper theme={themeConfig} type="Select">
+    <ConfigProvider theme={themeConfig}>
       <SelectExt
         tooltip={tooltipStyle}
         {...restProps}
-        popupClassName={popupStyle}
-        className={classes}
-        multipleCheckbox={customTheme === 'hermes'}
+        popupClassName={cx(styles.popup, popupClassName)}
+        className={className}
+        multipleCheckbox={finTheme === 'hermes'}
       />
-    </ThemeWrapper>
+    </ConfigProvider>
   );
 }
 
@@ -113,41 +71,23 @@ export interface MixinSelectOutLineExtProps extends SelectOutLineExtProps {
 
 export function MixinSelectOutLineExt(props: MixinSelectOutLineExtProps) {
   const { className, theme, tooltip, popupClassName, ...restProps } = props;
-  const {
-    classes,
-    theme: customTheme,
-    themeConfig,
-    token,
-    prefix,
-  } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      // hermes: customStyleWithSelectExt,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   const tooltipStyle = useSelectTooltipStyle({
-    theme: customTheme,
+    theme: finTheme,
     tooltip,
   });
 
-  const popupStyle = useSelectExtPopupStyle({
-    token,
-    prefix,
-    popupClassName,
-    theme: customTheme,
-  });
-
   return (
-    <ThemeWrapper theme={themeConfig} type="Select">
+    <ConfigProvider theme={themeConfig}>
       <SelectOutLineExt
         tooltip={tooltipStyle}
         {...restProps}
-        popupClassName={popupStyle}
-        className={classes}
-        multipleCheckbox={customTheme === 'hermes'}
+        popupClassName={cx(styles.popup, popupClassName)}
+        className={className}
+        multipleCheckbox={finTheme === 'hermes'}
       />
-    </ThemeWrapper>
+    </ConfigProvider>
   );
 }

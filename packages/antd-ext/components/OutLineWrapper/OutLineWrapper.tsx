@@ -1,10 +1,11 @@
+import { css as emotionCss } from '@emotion/css';
 import type { GlobalToken } from 'antd';
 import { Col, Row } from 'antd';
+import { createStyles } from 'antd-style';
 import classNames from 'classnames';
 import React, { useMemo } from 'react';
 import type { ThemeColor } from '../theme/type';
 import { useMapTheme, usePrefixCls } from '../utils';
-import { css } from '../utils/emotion';
 
 export interface OutLineWrapperProps {
   label: string;
@@ -21,7 +22,7 @@ const style = (
   mtPrefixCls: string,
   token: GlobalToken,
   injectStyle?: (prefixCls: string, mtPrefixCls: string, token: GlobalToken) => string,
-) => css`
+) => emotionCss`
   border: 1px solid ${token.colorBorder};
   border-radius: 4px;
   padding-left: 13px;
@@ -106,13 +107,17 @@ export const OutLineWrapper = React.forwardRef(
   },
 );
 
-const customStyle = (token: GlobalToken, prefixCls: string, tokenExt: Partial<ThemeColor>) => css`
-  .${prefixCls}-form-item-label {
-    > label {
-      color: ${tokenExt.colorBlackL3};
-    }
-  }
-`;
+const useOutLineWrapperStyles = createStyles(
+  ({ css, prefixCls }, tokenExt: Partial<ThemeColor>) => ({
+    themeLabel: css`
+      .${prefixCls}-form-item-label {
+        > label {
+          color: ${tokenExt.colorBlackL3};
+        }
+      }
+    `,
+  }),
+);
 
 export default React.forwardRef(function Mixin(
   props: OutLineWrapperProps,
@@ -120,13 +125,10 @@ export default React.forwardRef(function Mixin(
 ) {
   const { className, ...restProps } = props;
 
-  const { classes } = useMapTheme({
-    emotioncss: {
-      hermes: customStyle,
-      zeus: customStyle,
-    },
-    className,
-  });
+  const { tokenExt } = useMapTheme({});
+  const { styles: themeStyles, cx } = useOutLineWrapperStyles(tokenExt);
 
-  return <OutLineWrapper className={classes} ref={ref} {...restProps} />;
+  return (
+    <OutLineWrapper className={cx(themeStyles.themeLabel, className)} ref={ref} {...restProps} />
+  );
 });

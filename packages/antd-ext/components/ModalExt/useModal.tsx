@@ -1,15 +1,13 @@
 import { Modal } from 'antd';
-import classNames from 'classnames';
 import { useMapTheme, usePrefixCls } from '../utils';
 import process from './process';
-import { styles } from './styles';
 import type { HookAPIExt, ModalFuncPropsExt, ModalReturnType } from './types';
+import useStyles from './useStyles';
 
 export default function useModal(): [HookAPIExt, ModalReturnType[1]] {
   const [api, contextHolder] = Modal.useModal();
-  const { classes, theme } = useMapTheme({
-    emotioncss: { zeus: styles, hermes: styles },
-  });
+  const { theme, tokenExt } = useMapTheme({});
+  const { styles: modalStyles, cx } = useStyles({ theme, tokenExt });
   const { prefixCls, mtPrefixCls } = usePrefixCls();
 
   const modal = (config: ModalFuncPropsExt) => {
@@ -23,7 +21,7 @@ export default function useModal(): [HookAPIExt, ModalReturnType[1]] {
 
       return api[type]({
         icon: null,
-        className: classNames(classes, className),
+        className: cx(modalStyles.root, className),
         content,
         ...rest,
       });

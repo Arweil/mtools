@@ -5,17 +5,18 @@ import usePrefixCls from './usePrefixCls';
 
 export function mergeTheme(theme: ThemeConfig, customTheme: ThemeConfig) {
   const { token = {}, components = {}, ...restProps } = customTheme;
+  const baseComponents = theme.components ?? {};
   return {
     token: {
       ...theme.token,
       ...token,
     },
-    components: Object.keys(theme.components).reduce((pre, cur) => {
+    components: Object.keys(baseComponents).reduce((pre, cur) => {
       return {
         ...pre,
         [cur]: {
-          ...theme.components[cur],
-          ...components[cur],
+          ...baseComponents[cur as keyof typeof baseComponents],
+          ...components[cur as keyof typeof components],
         },
       };
     }, {}),

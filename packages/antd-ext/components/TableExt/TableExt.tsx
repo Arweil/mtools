@@ -1,5 +1,5 @@
-import type { GlobalToken } from 'antd';
 import { Empty, Skeleton, Table, Typography } from 'antd';
+import { createStyles } from 'antd-style';
 import { useLocale } from 'antd/es/locale';
 import type { ColumnType, TablePaginationConfig, TableProps } from 'antd/es/table';
 import type { TooltipProps } from 'antd/es/tooltip';
@@ -8,18 +8,19 @@ import classNames from 'classnames';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { PaginationLocaleExt } from '../locale/interface';
 import { usePrefixCls } from '../utils';
-import { css } from '../utils/emotion';
 import { debounce } from '../utils/useDebounceFn';
 import TypographyRowOne from './TypographyRowOne';
 
-const emptyClass = (token: GlobalToken) => css`
-  color: ${token.colorTextDisabled};
-  border-top: 1px solid ${token.colorBorder};
-  border-bottom: 1px solid ${token.colorBorder};
-  text-align: center;
-  padding: 30px 0;
-  background-color: ${token.colorBgContainer};
-`;
+const useEmptyStyles = createStyles(({ token, css }) => ({
+  empty: css`
+    color: ${token.colorTextDisabled};
+    border-top: 1px solid ${token.colorBorder};
+    border-bottom: 1px solid ${token.colorBorder};
+    text-align: center;
+    padding: 30px 0;
+    background-color: ${token.colorBgContainer};
+  `,
+}));
 
 export interface ColumnTypeExt<RecordType> extends ColumnType<RecordType> {
   useDefaultRender?: boolean;
@@ -116,6 +117,7 @@ export default function TableExt<RecordType extends { $$mock?: boolean } = any>(
   } = props;
 
   const { token, prefixCls, mtPrefixCls } = usePrefixCls();
+  const { styles: emptyStyles } = useEmptyStyles();
   const isFirstTimeRendered = useRef(false);
   const cacheLoadingState = useRef<boolean | undefined>(undefined);
   const [fetching, setFetching] = useState(useSkeleton);
@@ -326,7 +328,7 @@ export default function TableExt<RecordType extends { $$mock?: boolean } = any>(
   return (
     <div
       className={classNames(
-        emptyClass(token),
+        emptyStyles.empty,
         restProps.className,
         `${prefixCls}-${mtPrefixCls}-table-empty`,
       )}

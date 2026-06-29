@@ -1,77 +1,11 @@
-import type { GlobalToken, SelectProps, TooltipProps } from 'antd';
-import { Select, theme, Typography } from 'antd';
+import type { SelectProps, TooltipProps } from 'antd';
+import { Select, Typography } from 'antd';
 import type { BaseOptionType, DefaultOptionType } from 'antd/es/select';
 import classNames from 'classnames';
 import React, { useCallback, useMemo } from 'react';
 import NotFoundContent from '../NotFoundContent';
-import { usePrefixCls } from '../utils';
-import { css } from '../utils/emotion';
-
-const { useToken } = theme;
-
-const popup = (token: GlobalToken, prefixCls: string, mtPrefixCls: string) => css`
-  min-height: 148px;
-
-  .${prefixCls}-${mtPrefixCls}-select-item-wrapper {
-    display: flex;
-    align-items: center;
-  }
-
-  .${prefixCls}-${mtPrefixCls}-select-checkbox {
-    margin-inline-end: ${token.marginXS}px;
-  }
-
-  .${prefixCls}-select-item-option-selected {
-    .${prefixCls}-${mtPrefixCls}-select-checkbox-inner {
-      background-color: ${token.colorPrimary};
-      border-color: ${token.colorPrimary};
-
-      &::after {
-        position: absolute;
-        top: 50%;
-        display: block;
-        box-sizing: border-box;
-        width: ${(token.controlInteractiveSize / 14) * 5}px;
-        height: ${(token.controlInteractiveSize / 14) * 8}px;
-        border: ${token.lineWidthBold}px solid ${token.colorWhite};
-        border-top: 0;
-        transform: rotate(45deg) scale(1) translate(-50%, -50%);
-        content: '';
-        border-inline-start: 0;
-        inset-inline-start: 21.5%;
-      }
-    }
-  }
-
-  .${prefixCls}-select-item-option-disabled {
-    .${prefixCls}-${mtPrefixCls}-select-checkbox-inner {
-      background: ${token.colorBgContainerDisabled};
-      border-color: ${token.colorBorder};
-
-      &::after {
-        border-color: ${token.colorTextDisabled};
-      }
-    }
-  }
-
-  .${prefixCls}-${mtPrefixCls}-select-checkbox-inner {
-    position: relative;
-    display: block;
-    width: ${token.controlInteractiveSize}px;
-    height: ${token.controlInteractiveSize}px;
-    background-color: ${token.colorBgContainer};
-    border: ${token.lineWidth}px solid ${token.colorBorder};
-    border-radius: ${token.borderRadiusSM}px;
-
-    &:hover {
-      border-color: ${token.colorPrimary};
-    }
-  }
-
-  .${prefixCls}-${mtPrefixCls}-select-content {
-    overflow: hidden;
-  }
-`;
+import { useMapTheme, usePrefixCls } from '../utils';
+import useStyles from './useStyles';
 
 export interface SelectItemWrapperProps {
   children?: React.ReactNode;
@@ -165,8 +99,8 @@ export default function SelectExt<ValueType = any>(props: SelectExtProps) {
   } = props;
 
   const { prefixCls, mtPrefixCls } = usePrefixCls();
-
-  const { token } = useToken();
+  const { theme, tokenExt } = useMapTheme({});
+  const { styles } = useStyles({ theme, tokenExt });
 
   const useOptionCheckbox = useMemo(() => {
     return (props.mode === 'multiple' || props.mode === 'tags') && multipleCheckbox;
@@ -235,8 +169,8 @@ export default function SelectExt<ValueType = any>(props: SelectExtProps) {
   }, []);
 
   const formattedPopupClassName = useMemo(
-    () => classNames(popupClassName, popup(token, prefixCls, mtPrefixCls)),
-    [popupClassName, token, prefixCls, mtPrefixCls],
+    () => classNames(popupClassName, styles.popup),
+    [popupClassName, styles.popup],
   );
 
   const formattedListHeight = useMemo(

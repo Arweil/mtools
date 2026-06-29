@@ -1,14 +1,12 @@
-import { Input } from 'antd';
+import { ConfigProvider, Input } from 'antd';
 import type { PasswordProps, SearchProps, TextAreaProps } from 'antd/es/input';
-import React from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
 import type { InputExtProps } from './InputExt';
 import { InputExt } from './InputExt';
 import type { InputOutLineExtProps } from './InputOutLineExt';
 import InputOutLineExt from './InputOutLineExt';
-import { customStyleWithInputExt, customStyleWithInputOutLineExt } from './ThemeHermes';
+import useStyles from './useStyles';
 
 export interface InputExtMixinProps extends Omit<InputExtProps, 'children'> {
   theme?: Theme;
@@ -27,19 +25,11 @@ function InputExtHOC(
     InputExtHOCProps,
 ) {
   const { className, theme, children } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleWithInputExt,
-      zeus: customStyleWithInputExt,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Input">
-      {children(classes)}
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>{children(cx(styles.root, className))}</ConfigProvider>
   );
 }
 
@@ -91,18 +81,12 @@ export interface InputOutLineExtMixinProps extends Omit<InputOutLineExtProps, 'c
 
 export function MixinInputOutLineExt(props: InputOutLineExtMixinProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleWithInputOutLineExt,
-      zeus: customStyleWithInputOutLineExt,
-    },
-  });
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="Input">
-      <InputOutLineExt className={classes} {...restProps} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <InputOutLineExt className={cx(styles.outline, className)} {...restProps} />
+    </ConfigProvider>
   );
 }

@@ -1,12 +1,3 @@
-import type { Options } from '@emotion/cache';
-import createEmotion from '@emotion/css/create-instance';
-
-export function emotionCss(options: Partial<Options> = {}) {
-  return createEmotion({
-    key: 'css',
-    speedy: false,
-    ...options,
-  });
-}
-
-export const { css, cx } = emotionCss();
+// Compatibility shim: re-export @emotion/css utilities for legacy files.
+// New components should use antd-style's createStyles instead.
+export { css, cx } from '@emotion/css';

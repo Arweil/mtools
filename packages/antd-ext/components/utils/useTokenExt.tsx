@@ -2,17 +2,17 @@ import { useContext, useMemo } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
 import { AntdExtGlobalContext } from '../ConfigProviderExt/context';
 import * as hermesToken from '../theme/hermes';
+import type { ThemeColor } from '../theme/type';
 import * as zeusToken from '../theme/zeus';
 
-export default function useTokenExt(customTheme: Theme) {
-  // 自定义主题 'zeus' | 'hermes' | 'default'，以及对应主题合并后的自定义token
-  // 没有用 ConfigProvider 时，mergedTokenExt 为 {}
+export default function useTokenExt(customTheme: Theme): Partial<ThemeColor> {
   const { themeExt, mergedTokenExt } = useContext(AntdExtGlobalContext);
   const tokenExt = useMemo(() => {
     return {
       hermes: { ...hermesToken, ...mergedTokenExt },
       zeus: { ...zeusToken, ...mergedTokenExt },
-      default: { ...hermesToken, ...mergedTokenExt },
+      // default: no custom colors, use antd native tokens only
+      default: {} as Partial<ThemeColor>,
     }[customTheme || themeExt];
   }, [mergedTokenExt, customTheme, themeExt]);
 

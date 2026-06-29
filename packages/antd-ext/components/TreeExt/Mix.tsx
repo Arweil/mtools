@@ -1,31 +1,25 @@
-import { Tree } from 'antd';
-import React from 'react';
+import { ConfigProvider, Tree } from 'antd';
 import type { Theme } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import useMapTheme from '../utils/useMapTheme';
-import { customStyle as customStyleHermes } from './ThemeHermes';
 import type { TreeExtProps } from './TreeExt';
 import TreeExt from './TreeExt';
+import useStyles from './useStyles';
 
 const { DirectoryTree, TreeNode } = Tree;
+
 export interface TreeExtMixinProps extends TreeExtProps {
   theme?: Theme;
 }
 
 export default function Mixin(props: TreeExtMixinProps) {
   const { className, theme, ...restProps } = props;
-  const { classes, themeConfig } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyleHermes,
-      zeus: customStyleHermes,
-    },
-  });
+  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: customTheme, tokenExt });
+
   return (
-    <ThemeWrapper theme={themeConfig} type={['Tree', 'Dropdown']}>
-      <TreeExt className={classes} {...restProps} />
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      <TreeExt className={cx(styles.root, className)} {...restProps} />
+    </ConfigProvider>
   );
 }
 

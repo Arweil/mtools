@@ -1,16 +1,13 @@
 import type { DatePickerProps } from 'antd';
-import { DatePicker } from 'antd';
-import classNames from 'classnames';
-import React, { useContext, useMemo } from 'react';
+import { ConfigProvider, DatePicker } from 'antd';
+import { useContext } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
 import { AntdExtGlobalContext } from '../ConfigProviderExt/context';
-import ThemeWrapper from '../theme/ThemeWrapper';
 import { useMapTheme } from '../utils';
 import type { DatePickerOutLineExtProps } from './DatePickerOutLineExt';
 import DatePickerOutLineExt from './DatePickerOutLineExt';
 import type { RangePickerOutLineExtProps } from './RangePickerOutLineExt';
 import RangePickerOutLineExt from './RangePickerOutLineExt';
-import { customPopupStyle, customStyle } from './ThemeHermes';
 import type {
   MonthPickerProps,
   QuarterPicker,
@@ -19,6 +16,7 @@ import type {
   WeekPicker,
   YearPicker,
 } from './type';
+import useStyles from './useStyles';
 
 export type MixinHOCProps = Omit<DatePickerProps | RangePickerProps | QuarterPicker, 'children'> & {
   theme?: Theme;
@@ -29,29 +27,14 @@ export type MixinHOCProps = Omit<DatePickerProps | RangePickerProps | QuarterPic
 
 export function MixHOC(props: MixinHOCProps) {
   const { className, theme, popupClassName, children } = props;
-  const { classes, themeConfig, token, prefix, tokenExt } = useMapTheme({
-    className,
-    theme,
-    emotioncss: {
-      hermes: customStyle,
-      zeus: customStyle,
-    },
-  });
   const { themeExt } = useContext(AntdExtGlobalContext);
-  const finTheme = theme || themeExt;
-
-  const _popupClassName = useMemo(() => {
-    return {
-      hermes: classNames(customPopupStyle(token, prefix, tokenExt), popupClassName),
-      zeus: classNames(customPopupStyle(token, prefix, tokenExt), popupClassName),
-      default: popupClassName,
-    }[finTheme];
-  }, [token, prefix, popupClassName, finTheme, tokenExt]);
+  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
+  const { styles, cx } = useStyles({ theme: finTheme ?? themeExt, tokenExt });
 
   return (
-    <ThemeWrapper theme={themeConfig} type="DatePicker">
-      {children(classes, _popupClassName)}
-    </ThemeWrapper>
+    <ConfigProvider theme={themeConfig}>
+      {children(cx(styles.root, className), cx(styles.popup, popupClassName))}
+    </ConfigProvider>
   );
 }
 
