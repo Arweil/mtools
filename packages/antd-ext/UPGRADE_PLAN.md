@@ -896,3 +896,147 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 | 5 | `SelectExt.tsx`、`TableExt.tsx` 等 | ESLint warning（unused vars）：如 `prefixCls`、`mtPrefixCls`、`token` 在迁移过程中部分赋值未被使用 | Phase 3 组件清理时一并修复 |
 | 6 | `LayoutExt/` 目录（旧版本） | 旧 `LayoutExt`（LayoutHermesExt、LayoutZeusExt 等）仍存在，已在方案中标记删除 | Phase 3 第一步删除 |
 | 7 | `OutLine*` 变体组件 | `InputOutLineExt`、`SelectOutLineExt` 等 6 个独立组件仍存在，方案改为 `variant="outline"` prop | Phase 3 组件重构时实现新方案并删除旧组件 |
+
+---
+
+### 2026-06-29 阶段三完成：组件设计重构
+
+**目录结构变更：**
+
+| 操作 | 内容 |
+|------|------|
+| 删除 | `components/LayoutExt/`（旧版本，含 LayoutHermesExt/LayoutZeusExt） |
+| 删除 | `components/ProSearchTable/` |
+| 删除 | `components/LayoutV2/`（重命名后删除） |
+| 重命名 | `LayoutV2/` → `LayoutExt/`，内部类型 `LayoutV2Type/LayoutV2Props` → `LayoutExtType/LayoutExtProps` |
+| 删除 | 10 个 `ThemeHermes.tsx` 文件（ButtonExt、DatePickerExt、DrawerExt、FormItemExt、InputExt、RadioGroupExt、RangeNumberExt、TableExt、TreeExt、UploadExt） |
+| 删除 | `theme/ThemeWrapper.tsx` |
+| 删除 | `utils/useId.ts` |
+
+**OutLine 变体合并：**
+
+- `OutLineWrapper` 的 `label` 改为可选：无 label 时渲染 `<div>` 外框，有 label 时渲染两列布局
+- 6 个独立 OutLine 组件全部删除：`InputOutLineExt`、`SelectOutLineExt`、`DatePickerOutLineExt`、`RangePickerOutLineExt`、`RangeNumberOutLineExt`、`ProInputNumberOutLine`
+- 合并为各组件的 `outline` boolean prop + 可选 `label`、`isRequired` prop
+- 注意：命名改为 `outline?: boolean` 而非 `variant="outline"`，原因是 antd v6 的 `InputProps`/`SelectProps` 等已有 `variant` prop（`"filled" | "outlined" | "borderless" | "underlined"`），命名冲突
+
+**工具层清理：**
+
+| 文件 | 变更 |
+|------|------|
+| `utils/useId.ts` | 删除；`FormItemExt` 改用 `useRef` 内联生成稳定 UUID |
+| `utils/useDebounceFn.ts` | 移除 lodash 依赖，改为 10 行原生防抖实现 |
+| `theme/ThemeWrapper.tsx` | 删除，已无引用 |
+
+**ConfigProviderExt 重构：**
+
+- 移除 `globalThemeExt` 模块级可变变量
+- 移除 `ConfigProviderExt.config()` 静态方法（v2.0 直接删除）
+- 添加 antd-style `StyleProvider` 包裹，支持 SSR/CSS 提取
+- 导出中移除 `globalConfig` re-export
+
+**静态方法主题处理（ModalExt / Notification）：**
+
+- 移除对 `globalConfig().getThemeExt()` 的依赖
+- `notificationExt.success/error/...` 接受 `theme?: Theme`，默认 `'hermes'`
+- `ModalExt.confirm/info/...` 接受 `theme?: Theme`，默认 `'hermes'`
+- `notificationExt.setTheme()` 已删除（Breaking Change）
+
+**组件专项修复：**
+
+| 组件 | 变更 |
+|------|------|
+| `TableExt` | `summary` prop 恢复为 antd 原生签名；带 loading 状态通过新增 `summaryWithLoading` 传入 |
+| `SelectExt` | `relLabel` 字段重命名为 `__mt_relLabel__` 常量 key，降低用户数据冲突概率 |
+| `FormItemExt` | 移除对 `utils/useId` 的依赖，改用 `useRef` 内联生成稳定 ID |
+
+**验证结果：**
+- ✅ `npm run build` 通过（114 个文件，无 TS 错误）
+- ✅ 所有废弃组件目录已删除
+- ✅ 所有 ThemeHermes/ThemeZeus 文件已清理
+- ✅ lodash 隐式依赖已移除
+
+**阶段三遗留问题（可后续处理）：**
+
+| # | 文件/范围 | 问题描述 |
+|---|---------|---------|
+| 1 | `LayoutExt/styles/*.ts` 等 | 仍使用 `@emotion/css` 直接生成 string className；可在未来迁移为 `createStyles` 模式 |
+| 2 | `utils/emotion.ts` | 仍作为 `@emotion/css` re-export shim 存在；旧 OutLine 已删除，若 LayoutExt 样式完成迁移后可一并删除 |
+| 3 | `classnames` 依赖 | 仍在 SelectExt、NotFoundContent 等处使用；antd-style `cx` 可替代，低优先级 |
+| 4 | `useMenu.ts` 545 行 | 大型 Hook 拆分（方案 3.9 中描述）推迟至专项 PR |
+
+---
+
+### 2026-06-30 阶段三补完：目录结构统一化 + Base* 导出移除
+
+**补做原因：** 首次阶段三完成报告遗漏了两项 P0 任务（3.1 目录结构统一化、3.2 Base* 系列导出移除）。
+
+**目录结构统一化（3.1）：**
+
+| 组件 | 操作 |
+|------|------|
+| ButtonExt | `ButtonExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| RadioGroupExt | `Mix.tsx` → 合并为 `index.tsx` |
+| DrawerExt | `DrawerExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| UploadExt | `UploadExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| TreeExt | `TreeExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| TableExt | `TableExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| FormItemExt | `FormItemExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| InputExt | `InputExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| SelectExt | `SelectExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| RangeNumberExt | `RangeNumberExt.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| ProInputNumber | `ProInputNumber.tsx + Mix.tsx` → 合并为 `index.tsx` |
+| DatePickerExt | `Mix.tsx` → 合并为 `index.tsx` |
+| CascaderExt | 已是单文件结构，调整导出为 default |
+
+共删除 **24 个文件**（12 个 `*Ext.tsx` + 12 个 `Mix.tsx`）。
+
+**Base* 导出移除（3.2）：**
+
+`components/index.ts` 删除全部 11 个 `Base*` re-export：
+`BaseButtonExt`、`BaseTableExt`、`BaseInputExt`、`BaseProInputNumber`、`BaseSelectExt`、`BaseDrawerExt`、`BaseRangeNumberExt`、`BaseCascaderExt`、`BaseUploadExt`、`BaseTreeExt`（无 `BaseFormItemExt` 独立导出，已含在 FormItemExt 内）。
+
+**验证结果：**
+- ✅ `npm run build` 通过（92 个文件，无 TS 错误）
+- ✅ 所有 `Mix.tsx` / `*Ext.tsx` 源文件已删除（`find . -name "Mix.tsx"` 零结果）
+- ✅ `components/index.ts` 无任何 `Base*` 导出
+
+---
+
+### 2026-07-01 阶段四完成：单元测试
+
+**测试基础设施：**
+
+| 文件 | 说明 |
+|------|------|
+| `vitest.config.ts` | jsdom 环境，`globals: true`，`css: true`，`passWithNoTests: true` |
+| `tests/setup.ts` | `@testing-library/jest-dom`、`matchMedia` stub、`ResizeObserver` stub、`getComputedStyle` 异常捕获（jsdom 不实现伪元素）|
+
+**并行开发方式：** 3 个 worktree（`feat/test-p0 / p1 / p2`）并行编写，全部通过后合并。
+
+**测试覆盖（67 tests / 11 test files，全部 pass）：**
+
+| 优先级 | 组件/模块 | 测试数 | 测试重点 |
+|--------|---------|--------|---------|
+| P0 | `ButtonExt` | 5 | 异步 loading、错误恢复、防抖合并点击 |
+| P0 | `TableExt` | 6 | 列 hidden 过滤、summaryWithLoading、空数据 |
+| P0 | `ProInputNumber` (formatNumber) | 13 | 精度裁剪、千分位、负号、去重点、前导零 |
+| P0 | `useTokenExt` | 5 | 主题切换、组件级 theme 优先于 Context、default 返回 `{}` |
+| P0 | `ConfigProviderExt` | 4 | Context 传递、themeExt 变化子组件响应 |
+| P1 | `SelectExt` | 4 | dataMap → options、multipleCheckbox、relLabel 不泄露 |
+| P1 | `ModalExt` | 5 | 渲染透传、静态方法 spyOn 验证、useModal hook |
+| P1 | `RangeNumberExt` | 5 | 双输入渲染、value 联动、disabled、placeholder |
+| P1 | `FormItemExt` | 4 | 渲染不崩、label/required 透传 |
+| P1 | `useMapTheme` | 5 | 优先级（组件 > Context）、default tokenExt 为 `{}` |
+| P2 | `DrawerExt` | 7 | okText/cancelText 渲染、onOk/onCancel 回调 |
+| P2 | `TreeExt` | 5 | 节点渲染、getNodeMore、警告 |
+| P2 | `UploadExt` | 6 | 默认 picture-card、maxCount、fileList |
+| P2 | `LayoutExt` | 5 | 最小 props 渲染、hermes/zeus 主题、菜单渲染 |
+
+**说明：**
+- P1 `useMapTheme` 测试与 `useTokenExt` 合并在 `utils/__tests__/` 目录
+- 所有测试使用 `@testing-library/react` + vitest，不测 DOM 结构细节，只测行为和 API
+
+**验证结果：**
+- ✅ `npm test` 全部通过（11 test files，67 tests，0 failures）
+- ✅ 测试文件对齐主分支 Phase 3 的新单文件目录结构（`index.tsx` 替代旧 `Mix.tsx + *Ext.tsx`）
