@@ -1,5 +1,10 @@
-import BaseLayoutExt from './LayoutHermesExt';
-import Mixin from './Mix';
+import useLayout from './hooks/useLayout';
+import OriginLayoutExt from './LayoutExt';
+import type { LayoutExtType } from './types';
 
-export default Mixin;
-export { BaseLayoutExt };
+type LayoutExt = LayoutExtType;
+const LayoutExt = OriginLayoutExt as LayoutExt;
+
+LayoutExt.useLayout = useLayout;
+
+export default LayoutExt;

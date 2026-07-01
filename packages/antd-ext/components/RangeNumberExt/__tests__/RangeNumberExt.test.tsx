@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { RangeNumberExt } from '../index';
+import RangeNumberExt from '../index';
 
 function renderWithProvider(ui: React.ReactElement) {
   return render(<ConfigProvider>{ui}</ConfigProvider>);

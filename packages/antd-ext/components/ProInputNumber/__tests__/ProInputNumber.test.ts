@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber } from '../ProInputNumber';
+import { formatNumber } from '../index';
 
 describe('formatNumber', () => {
   it('returns empty string for non-string input', () => {

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import UploadExt from '../UploadExt';
+import UploadExt from '../index';
 
 function renderWithProvider(ui: React.ReactElement) {
   return render(<ConfigProvider>{ui}</ConfigProvider>);

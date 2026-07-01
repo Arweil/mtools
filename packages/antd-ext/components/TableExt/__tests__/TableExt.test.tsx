@@ -48,14 +48,14 @@ describe('TableExt', () => {
     expect(screen.getByText('Name')).toBeTruthy();
   });
 
-  it('summary prop receives fetching state', async () => {
+  it('summaryWithLoading prop receives fetching state', async () => {
     const summaryFn = vi.fn(() => null);
     renderWithProvider(
       <TableExt
         columns={baseColumns}
         dataSource={baseData}
         pagination={false}
-        summary={summaryFn as any}
+        summaryWithLoading={summaryFn}
       />,
     );
     await waitFor(() => {

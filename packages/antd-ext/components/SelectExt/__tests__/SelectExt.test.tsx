@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import { BaseSelectExt } from '../index';
+import SelectExt from '../index';
 
 function renderWithProvider(ui: React.ReactElement) {
   return render(<ConfigProvider>{ui}</ConfigProvider>);
@@ -11,7 +11,7 @@ function renderWithProvider(ui: React.ReactElement) {
 describe('SelectExt', () => {
   it('renders with dataMap prop and converts entries to options', async () => {
     renderWithProvider(
-      <BaseSelectExt
+      <SelectExt
         open
         dataMap={{ 1: 'Option A', 2: 'Option B' }}
         getPopupContainer={node => node.parentElement!}
@@ -24,7 +24,7 @@ describe('SelectExt', () => {
 
   it('multipleCheckbox=true renders checkbox-style wrapper class', async () => {
     const { container } = renderWithProvider(
-      <BaseSelectExt
+      <SelectExt
         open
         mode="multiple"
         multipleCheckbox
@@ -47,7 +47,7 @@ describe('SelectExt', () => {
 
   it('renders notFoundContent when options list is empty and dropdown opened', async () => {
     renderWithProvider(
-      <BaseSelectExt open options={[]} getPopupContainer={node => node.parentElement!} />,
+      <SelectExt open options={[]} getPopupContainer={node => node.parentElement!} />,
     );
     // NotFoundContent is rendered by default when there are no options
     const notFound = await screen.findByText(/暂无数据|No Data|no data|not found/i);

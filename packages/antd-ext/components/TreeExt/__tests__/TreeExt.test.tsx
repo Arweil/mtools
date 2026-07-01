@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { ConfigProvider } from 'antd';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import TreeExt from '../TreeExt';
+import TreeExt from '../index';
 
 function renderWithProvider(ui: React.ReactElement) {
   return render(<ConfigProvider>{ui}</ConfigProvider>);
