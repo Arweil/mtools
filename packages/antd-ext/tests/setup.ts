@@ -23,12 +23,24 @@ class ResizeObserverStub {
 }
 (window as any).ResizeObserver = ResizeObserverStub;
 
-// antd CSS Variables 模式会读取 getComputedStyle，补全空实现防止报错
+// antd / @rc-component 会调用 getComputedStyle 测量滚动条，jsdom 对伪元素未实现
+// 捕获异常并返回空 stub，避免 "Not implemented" 噪声
 const { getComputedStyle: _orig } = window;
 window.getComputedStyle = (el, pseudo) => {
-  const style = _orig(el, pseudo);
-  if (!style.getPropertyValue) {
-    (style as any).getPropertyValue = () => '';
+  try {
+    const style = _orig.call(window, el, pseudo);
+    if (style && !style.getPropertyValue) {
+      (style as any).getPropertyValue = () => '';
+    }
+    return style;
+  } catch {
+    return {
+      getPropertyValue: () => '',
+      getPropertyPriority: () => '',
+      setProperty: () => {},
+      removeProperty: () => '',
+      item: () => '',
+      length: 0,
+    } as unknown as CSSStyleDeclaration;
   }
-  return style;
 };
