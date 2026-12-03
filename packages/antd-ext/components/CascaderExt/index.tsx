@@ -1,25 +1,25 @@
+import type { GetProp, GetProps } from 'antd';
 import { Cascader } from 'antd';
-import classNames from 'classnames';
-import React, { useMemo } from 'react';
 import NotFoundContent from '../NotFoundContent';
-import { css } from '../utils/emotion';
+import { mergeSemanticStyles } from '../utils';
 
-const popup = css`
-  min-height: 148px;
-`;
+export type CascaderExtProps = GetProps<typeof Cascader>;
+type CascaderStyles = NonNullable<GetProp<typeof Cascader, 'styles', 'Return'>>;
 
-export default function CascaderExt(props: React.ComponentProps<typeof Cascader>) {
-  const { popupClassName, ...restProps } = props;
+const defaultStyles: CascaderStyles = {
+  popup: {
+    root: { minHeight: 148 },
+    listItem: { width: '100%', maxWidth: 'none' },
+  },
+};
 
-  const formattedPopupClassName = useMemo(
-    () => classNames(popupClassName, popup),
-    [popupClassName],
-  );
+export default function CascaderExt(props: CascaderExtProps) {
+  const { styles, ...restProps } = props;
 
   return (
     <Cascader
       notFoundContent={<NotFoundContent />}
-      popupClassName={formattedPopupClassName}
+      styles={mergeSemanticStyles(defaultStyles, styles)}
       {...restProps}
     />
   );

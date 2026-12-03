@@ -5,17 +5,30 @@ toc: menu
 
 # SelectExt
 
-## 示例
-<code src="../../packages/antd-ext/examples/SelectExt"></code>
+`SelectExt` 基于 antd `Select` 封装，扩展了多选 checkbox 样式、选项 tooltip 溢出展示、搜索默认配置、线框模式和主题支持。
 
-在原有的Select基础上拓展了如下属性：
-| 属性 | 说明 | 类型 | 默认值 | 版本 |
-| --- | --- | --- | --- | --- |
-| dataMap | 数据绑定 | Record<string \| number, React.ReactNode> | undefined | 0.0.6-alpha.0 |
-| multipleCheckbox | 多选时是否使用checkbox样式 | boolean | undefined | 0.7.0 |
+## 基础用法
 
-## 逻辑拓展
-基于 ant-design 的 Select 组件，修改了：
-1. 重新设置了为空状态，通过 *notFoundContent* 属性
-2. 为选项省略提供 tooltip 的展示。options 中的 *relLabel* 表示传入的 label 属性，label 属性会进行重写。
-3. 新增了 *dataMap* 属性，可以传入对象进行数据绑定，对象键 等价于 options 中的 value，对象值等价于 reLabel 属性，label 属性会进行重写。
+<code src="../../packages/antd-ext/examples/SelectExt/basic.tsx"></code>
+
+## 线框模式
+
+<code src="../../packages/antd-ext/examples/SelectExt/outline.tsx"></code>
+
+## 多选 Checkbox 样式
+
+<code src="../../packages/antd-ext/examples/SelectExt/multipleCheckbox.tsx"></code>
+
+## API
+
+在 antd `Select` 的基础上新增以下属性：
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| theme | 局部指定 antd-ext 主题；不传时继承 `ConfigProviderExt themeExt` | `'hermes' \| 'zeus'` | - |
+| outline | 启用线框模式 | `boolean` | - |
+| label | 线框模式标签文字 | `string` | - |
+| isRequired | 线框模式必填标记；未传时回退到 `aria-required="true"` | `boolean` | - |
+| multipleCheckbox | 多选时使用 checkbox 样式 | `boolean` | - |
+| tooltip | 选项 tooltip 配置，透传给内部 `Typography.Paragraph` 的 `ellipsis.tooltip` | `TooltipProps` | - |
+| showSearch | 搜索配置；对象形式时可覆盖默认 `filterOption` 和 `optionFilterProp` | `boolean \| { searchValue?: string; filterOption?: ...; optionFilterProp?: string }` | - |

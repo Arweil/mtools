@@ -1,8 +1,10 @@
 import { notification } from 'antd';
-import { globalConfig } from 'antd/es/config-provider';
 import type { ArgsProps } from 'antd/es/notification';
-import type { GlobalConfigProps, NotificationConfig } from 'antd/es/notification/interface';
-import classNames from 'classnames';
+import type {
+  GlobalConfigProps,
+  NotificationConfig,
+  NotificationInstance,
+} from 'antd/es/notification/interface';
 import type { MouseEventHandler } from 'react';
 import React from 'react';
 import error from '../assets/img/error.svg';
@@ -11,111 +13,128 @@ import success from '../assets/img/success.svg';
 import warning from '../assets/img/warning.svg';
 import ButtonExt from '../ButtonExt';
 import type { Theme } from '../ConfigProviderExt/context';
-import { styles } from './styles';
+import useTokenExt from '../utils/useTokenExt';
+import useStyles from './useStyles';
 
-interface ArgsPropsExt extends ArgsProps {
-  /** 消息主题，不传时默认 'hermes' */
+export interface ArgsPropsExt extends ArgsProps {
+  /** 局部覆盖消息主题；不传时使用 useNotification 所在上下文主题或 antd 原生样式 */
   theme?: Theme;
   needBtn?: boolean;
 }
 
-function BtnIKnow(props: { onClick?: MouseEventHandler }) {
-  const { onClick } = props;
+function BtnIKnow(props: { theme?: Theme; onClick?: MouseEventHandler }) {
+  const { theme, onClick } = props;
   return (
-    <ButtonExt type="link" style={{ padding: 0, fontSize: 12, height: 22 }} onClick={onClick}>
+    <ButtonExt
+      type="link"
+      theme={theme}
+      style={{ padding: 0, fontSize: 12, height: 22 }}
+      onClick={onClick}
+    >
       我知道了
     </ButtonExt>
   );
 }
 
+const ICONS: Partial<Record<NotificationType, React.ReactNode>> = {
+  success: <img className="icon" src={success} />,
+  error: <img className="icon" src={error} />,
+  info: <img className="icon" src={info} />,
+  warning: <img className="icon" src={warning} />,
+};
+
+export type NotificationType = 'success' | 'error' | 'info' | 'warning' | 'open';
+export type NotificationExtInstance = {
+  [Type in NotificationType]: (config: ArgsPropsExt) => void;
+} & {
+  destroy: (key?: React.Key) => void;
+};
+
+export type NotificationExtApi = {
+  destroy: (key?: React.Key) => void;
+  useNotification: (
+    notificationConfig?: NotificationConfig,
+  ) => readonly [NotificationExtInstance, React.ReactElement];
+  config: (config: GlobalConfigProps) => void;
+};
+
 const notificationExt = (() => {
   let key = 0;
 
-  const api = (notificationInst: any, type: 'success' | 'error' | 'info' | 'warning' | 'open') => {
+  const createNotificationApi = (
+    notificationInst: NotificationInstance,
+    type: NotificationType,
+    themedClassName: string,
+    defaultTheme?: Theme,
+  ) => {
     return (config: ArgsPropsExt) => {
-      const { theme = 'hermes', btn, needBtn, className, ...restProps } = config;
-      // 取 antd 原生 prefixCls 用于样式注入
-      const prefix = globalConfig().getPrefixCls();
+      const {
+        theme = defaultTheme,
+        actions,
+        needBtn,
+        className: customClassName,
+        ...restProps
+      } = config;
+      const noticeKey = restProps.key ?? `${key++}`;
 
-      const icon = {
-        success: <img className="icon" src={success} />,
-        error: <img className="icon" src={error} />,
-        info: <img className="icon" src={info} />,
-        warning: <img className="icon" src={warning} />,
-      }[type];
+      const mergedActions =
+        actions ??
+        (needBtn ? (
+          <BtnIKnow theme={theme} onClick={() => notificationInst.destroy(noticeKey)} />
+        ) : undefined);
 
-      const hasBtn = needBtn || btn !== undefined;
+      const actionConfig =
+        mergedActions !== undefined ? { duration: 0, actions: mergedActions } : {};
 
-      const baseConfig = {
-        hermes: {
-          icon,
-          closeIcon: null,
-          className: classNames(className, styles(prefix), {
-            'not-description': !restProps.description,
-          }),
-          style: { width: hasBtn ? 360 : 300 },
-          duration: hasBtn ? 0 : 3,
-          btn: ((k: number) =>
-            btn !== undefined ? (
-              btn
-            ) : needBtn ? (
-              <BtnIKnow onClick={() => notificationInst.destroy(`${k}`)} />
-            ) : undefined)(key),
-        },
-        zeus: {
-          icon,
-          closeIcon: null,
-          className: classNames(className, styles(prefix), {
-            'not-description': !restProps.description,
-          }),
-          style: { width: hasBtn ? 360 : 300 },
-          duration: hasBtn ? 0 : 3,
-          btn: ((k: number) =>
-            btn !== undefined ? (
-              btn
-            ) : needBtn ? (
-              <BtnIKnow onClick={() => notificationInst.destroy(`${k}`)} />
-            ) : undefined)(key),
-        },
-        default: {},
-      }[theme];
+      const themedConfig = theme
+        ? {
+            ...(ICONS[type] ? { icon: ICONS[type] } : {}),
+            closeIcon: null,
+            className: [
+              customClassName,
+              themedClassName,
+              !restProps.description && 'not-description',
+            ]
+              .filter(Boolean)
+              .join(' '),
+            style: { width: mergedActions !== undefined ? 360 : 300 },
+            duration: mergedActions !== undefined ? 0 : 3,
+          }
+        : {
+            ...(customClassName ? { className: customClassName } : {}),
+          };
 
       notificationInst[type]({
-        key: `${key++}`,
-        ...baseConfig,
+        key: noticeKey,
+        ...themedConfig,
+        ...actionConfig,
         ...restProps,
       });
     };
   };
 
   return {
-    success: api(notification, 'success'),
-    error: api(notification, 'error'),
-    info: api(notification, 'info'),
-    warning: api(notification, 'warning'),
-    open: api(notification, 'open'),
-    destroy: (k?: string) => notification.destroy(k),
+    destroy: (k?: React.Key) => notification.destroy(k),
     useNotification: (notificationConfig?: NotificationConfig) => {
       const [apiNotification, contextHolder] = notification.useNotification(notificationConfig);
+      const { theme } = useTokenExt();
+      const { styles } = useStyles();
 
       const instance = {
-        success: api(apiNotification, 'success'),
-        error: api(apiNotification, 'error'),
-        info: api(apiNotification, 'info'),
-        warning: api(apiNotification, 'warning'),
-        open: api(apiNotification, 'open'),
+        success: createNotificationApi(apiNotification, 'success', styles.root, theme),
+        error: createNotificationApi(apiNotification, 'error', styles.root, theme),
+        info: createNotificationApi(apiNotification, 'info', styles.root, theme),
+        warning: createNotificationApi(apiNotification, 'warning', styles.root, theme),
+        open: createNotificationApi(apiNotification, 'open', styles.root, theme),
         destroy: (k?: React.Key) => apiNotification.destroy(k),
       };
 
-      return [instance, contextHolder] as readonly [
-        typeof instance,
-        React.ReactElement<any, string | React.JSXElementConstructor<any>>,
-      ];
+      return [instance, contextHolder] as readonly [NotificationExtInstance, React.ReactElement];
     },
     config: (config: GlobalConfigProps) => {
       notification.config(config);
     },
-  };
+  } satisfies NotificationExtApi;
 })();
 
 export default notificationExt;

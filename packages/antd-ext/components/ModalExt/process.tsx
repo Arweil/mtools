@@ -1,54 +1,44 @@
-import React from 'react';
-import { debounce } from '../utils/useDebounceFn';
 import { ICONMAP } from './config';
-import type { ModalFuncPropsExt } from './types';
+import type { ModalExtProps, ModalExtType, ModalFuncPropsExt } from './types';
 
-interface ProcessProps extends ModalFuncPropsExt {
-  prefixCls?: string;
-  mtPrefixCls?: string;
-}
+type ProcessProps = (ModalExtProps | ModalFuncPropsExt) & {
+  prefixCls: string;
+  mtPrefixCls: string;
+  content?: React.ReactNode;
+};
 
 /**
  * config配置的加工函数
  * @param config
  * @returns
  */
-export default function process(config: ProcessProps): ModalFuncPropsExt {
-  const {
-    icon,
-    type = 'confirm',
-    title,
-    content,
-    backgroundImg,
-    prefixCls,
-    mtPrefixCls,
-    onOk,
-    ...rest
-  } = config;
+export default function processModalConfig<T extends ProcessProps>(config: T) {
+  const { icon, title, content, backgroundImg, prefixCls, mtPrefixCls, ...rest } = config;
+  const type: ModalExtType = 'type' in config && config.type ? config.type : 'confirm';
 
   const _content = (
     <>
       {backgroundImg && (
         <div className={`${prefixCls}-${mtPrefixCls}-background-img`}>{backgroundImg}</div>
       )}
-      {icon === undefined
-        ? ICONMAP[type] && (
-            <img className={`${prefixCls}-${mtPrefixCls}-icon`} src={ICONMAP[type]} />
-          )
-        : icon}
-      <div className={`${prefixCls}-${mtPrefixCls}-title`}>{title}</div>
-      {content && <div className={`${prefixCls}-${mtPrefixCls}-content`}>{content}</div>}
+      <div style={{ position: 'relative' }}>
+        {icon === undefined
+          ? ICONMAP[type] && (
+              <img className={`${prefixCls}-${mtPrefixCls}-icon`} src={ICONMAP[type]} />
+            )
+          : icon}
+        <div className={`${prefixCls}-${mtPrefixCls}-title`}>{title}</div>
+        {content && <div className={`${prefixCls}-${mtPrefixCls}-content`}>{content}</div>}
+      </div>
     </>
   );
 
-  const _onOk = debounce(() => {
-    onOk?.();
-  }, 300);
-
   return {
+    ...rest,
     type,
     content: _content,
-    onOk: _onOk,
-    ...rest,
+  } as Omit<T, 'icon' | 'title' | 'backgroundImg' | 'prefixCls' | 'mtPrefixCls'> & {
+    type: ModalExtType;
+    content: React.ReactNode;
   };
 }

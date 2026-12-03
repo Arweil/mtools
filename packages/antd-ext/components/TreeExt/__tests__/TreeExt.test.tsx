@@ -37,10 +37,18 @@ describe('TreeExt', () => {
     expect(container).toBeTruthy();
   });
 
+  it('supports native TreeNode children without treeData', () => {
+    renderWithProvider(
+      <TreeExt>
+        <TreeExt.TreeNode title="Children Node" key="children-node" />
+      </TreeExt>,
+    );
+
+    expect(screen.getByText('Children Node')).toBeTruthy();
+  });
+
   it('getNodeMore: more button (EllipsisOutlined) renders on each node when provided', () => {
-    const getNodeMore = vi.fn(() => ({
-      menu: { items: [{ key: 'edit', label: 'Edit' }] },
-    }));
+    const getNodeMore = vi.fn(() => [{ key: 'edit', label: 'Edit' }]);
 
     const { container } = renderWithProvider(
       <TreeExt treeData={treeData} getNodeMore={getNodeMore} />,
@@ -52,12 +60,68 @@ describe('TreeExt', () => {
     expect(container.querySelector('.anticon-ellipsis')).toBeTruthy();
   });
 
-  it('warns when getNodeMore is not a function', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('uses the TreeExt more class on getNodeMore button', () => {
+    const getNodeMore = vi.fn(() => [{ key: 'edit', label: 'Edit' }]);
 
-    renderWithProvider(<TreeExt treeData={treeData} getNodeMore={'not-a-fn' as any} />);
+    const { container } = renderWithProvider(
+      <TreeExt treeData={treeData} getNodeMore={getNodeMore} />,
+    );
 
-    expect(warn).toHaveBeenCalledWith('[warn]: getNodeMore should be a function');
-    warn.mockRestore();
+    expect(container.querySelector('[class*="tree-more"]')).not.toBeNull();
+  });
+
+  it('keeps getNodeMore interaction styles without an explicit extension theme', () => {
+    const getNodeMore = vi.fn(() => [{ key: 'edit', label: 'Edit' }]);
+
+    renderWithProvider(<TreeExt treeData={treeData} getNodeMore={getNodeMore} />);
+
+    const styleText = Array.from(document.querySelectorAll('style'))
+      .map(style => style.textContent)
+      .join('\n');
+
+    expect(styleText).toContain('--mt-tree-more-color');
+    expect(styleText).toContain('display:none');
+  });
+
+  it('renders custom nodeMoreIcon and hides default icon', () => {
+    const getNodeMore = vi.fn(() => [{ key: 'edit', label: 'Edit' }]);
+
+    const { container } = renderWithProvider(
+      <TreeExt
+        treeData={treeData}
+        getNodeMore={getNodeMore}
+        nodeMoreIcon={<span data-testid="custom-icon">+</span>}
+      />,
+    );
+
+    expect(container.querySelector('[data-testid="custom-icon"]')).not.toBeNull();
+    expect(container.querySelector('.anticon-ellipsis')).toBeNull();
+  });
+
+  it('disables more button on disabled nodes', () => {
+    const getNodeMore = vi.fn(() => [{ key: 'edit', label: 'Edit' }]);
+
+    const { container } = renderWithProvider(
+      <TreeExt
+        treeData={[{ key: '1', title: 'Disabled Node', disabled: true }]}
+        getNodeMore={getNodeMore}
+      />,
+    );
+
+    const moreBtn = container.querySelector('button[class*="tree-more"]') as HTMLButtonElement;
+    expect(moreBtn).toBeTruthy();
+    expect(moreBtn).toBeDisabled();
+  });
+
+  it('types getNodeMore as a function', () => {
+    const invalid = (
+      <TreeExt
+        treeData={treeData}
+        // @ts-expect-error getNodeMore expects a function.
+        getNodeMore="not-a-fn"
+      />
+    );
+
+    expect(invalid).toBeTruthy();
   });
 });

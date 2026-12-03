@@ -1,27 +1,28 @@
-import type { DrawerProps } from 'antd';
-import { ConfigProvider, Drawer, Space } from 'antd';
+import type { DrawerProps, GetProp } from 'antd';
+import { Drawer, Space } from 'antd';
 import { useLocale } from 'antd/es/locale';
-import React, { useMemo } from 'react';
-import ButtonExt from '../ButtonExt';
 import type { ButtonExtProps } from '../ButtonExt';
-import { CloseOutlined } from '../icon';
+import ButtonExt from '../ButtonExt';
 import type { Theme } from '../ConfigProviderExt/context';
-import useMapTheme from '../utils/useMapTheme';
-import { usePrefixCls } from '../utils';
+import { CloseOutlined } from '../icon';
+import { mergeSemanticStyles } from '../utils';
+import renderWithTheme from '../utils/renderWithTheme';
+import useTokenExt from '../utils/useTokenExt';
 import useStyles from './useStyles';
+
+type DrawerStyles = NonNullable<GetProp<DrawerProps, 'styles', 'Return'>>;
+type DrawerActionButtonProps = Omit<ButtonExtProps, 'onClick'>;
 
 interface _DrawerExtProps extends DrawerProps {
   cancelText?: string;
-  cancelButtonProps?: ButtonExtProps;
+  cancelButtonProps?: DrawerActionButtonProps;
   okText?: string;
-  okButtonProps?: ButtonExtProps;
-  onCancel?: () => void;
+  okButtonProps?: DrawerActionButtonProps;
   onOk?: () => void;
-  footerStyle?: React.CSSProperties;
   theme?: Theme;
 }
 
-export type DrawerExtProps = Omit<_DrawerExtProps, 'onClose'>;
+export type DrawerExtProps = _DrawerExtProps;
 
 export default function DrawerExt(props: DrawerExtProps) {
   const [localModal] = useLocale('Modal');
@@ -29,110 +30,58 @@ export default function DrawerExt(props: DrawerExtProps) {
   const {
     cancelText,
     cancelButtonProps,
-    onCancel = () => undefined,
+    onClose,
     okText,
     okButtonProps,
     onOk = () => undefined,
-    children,
     extra,
-    footerStyle,
-    className,
+    rootClassName,
     theme,
-    headerStyle,
     styles,
-    ...restProps
+    ...drawerProps
   } = props;
 
-  const { prefixCls, mtPrefixCls } = usePrefixCls();
-  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
+  const { themeConfig, tokenExt, theme: customTheme } = useTokenExt(theme);
   const { styles: stylesCx, cx } = useStyles({ theme: customTheme, tokenExt });
 
-  // styles prop in antd v6 can be object or function; normalize to object for merging
-  const stylesObj = typeof styles === 'function' ? {} : styles ?? {};
+  const defaultStyles: DrawerStyles = customTheme
+    ? {
+        header: {
+          background: tokenExt.colorGreyL6,
+        },
+        footer: {
+          height: 64,
+        },
+      }
+    : {};
 
-  const formattedHeaderStyle = useMemo(() => {
-    return {
-      hermes: {
-        background: tokenExt.colorGreyL6,
-        ...headerStyle,
-        ...stylesObj.header,
-      },
-      zeus: {
-        background: tokenExt.colorGreyL6,
-        ...headerStyle,
-        ...stylesObj.header,
-      },
-      default: {},
-    }[customTheme];
-  }, [customTheme, headerStyle, tokenExt.colorGreyL6, stylesObj]);
-
-  const formattedFooterStyle = useMemo(() => {
-    return {
-      hermes: {
-        height: 64,
-        ...footerStyle,
-        ...stylesObj.footer,
-      },
-      zeus: {
-        height: 64,
-        ...footerStyle,
-        ...stylesObj.footer,
-      },
-      default: {},
-    }[customTheme];
-  }, [customTheme, footerStyle, stylesObj]);
-
-  const buttonProps = useMemo(() => {
-    return {
-      okButtonProps: {
-        ...okButtonProps,
-        theme: (okButtonProps && okButtonProps.theme) || customTheme,
-      },
-      cancelButtonProps: {
-        ...cancelButtonProps,
-        theme: (cancelButtonProps && cancelButtonProps?.theme) || customTheme,
-      },
-    };
-  }, [okButtonProps, cancelButtonProps, customTheme]);
-
-  const mergedStyles: DrawerProps['styles'] = {
-    ...stylesObj,
-    header: formattedHeaderStyle,
-    footer: formattedFooterStyle,
-  };
-
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <Drawer
-        footer={
-          <div style={{ textAlign: 'right' }}>
-            <Space size={8}>
-              <ButtonExt isAsyncClick {...buttonProps.cancelButtonProps} onClick={onCancel}>
-                {cancelText || localModal.cancelText}
-              </ButtonExt>
-              <ButtonExt isAsyncClick debounce type="primary" {...buttonProps.okButtonProps} onClick={onOk}>
-                {okText || localModal.okText}
-              </ButtonExt>
-            </Space>
-          </div>
-        }
-        extra={
-          <div>
-            {extra}
-            <CloseOutlined
-              className={`${prefixCls}-${mtPrefixCls}-drawer-close`}
-              onClick={onCancel}
-            />
-          </div>
-        }
-        styles={mergedStyles}
-        rootClassName={cx(stylesCx.root, className)}
-        {...restProps}
-        onClose={onCancel}
-        closable={false}
-      >
-        {children}
-      </Drawer>
-    </ConfigProvider>
+  return renderWithTheme(
+    theme,
+    themeConfig,
+    <Drawer
+      footer={
+        <div className={stylesCx.footerActions}>
+          <Space size={8}>
+            <ButtonExt isAsyncClick {...cancelButtonProps} onClick={event => onClose?.(event)}>
+              {cancelText || localModal.cancelText}
+            </ButtonExt>
+            <ButtonExt isAsyncClick debounce type="primary" {...okButtonProps} onClick={onOk}>
+              {okText || localModal.okText}
+            </ButtonExt>
+          </Space>
+        </div>
+      }
+      extra={
+        <div>
+          {extra}
+          <CloseOutlined className={stylesCx.close} onClick={event => onClose?.(event)} />
+        </div>
+      }
+      {...drawerProps}
+      styles={mergeSemanticStyles(defaultStyles, styles)}
+      rootClassName={cx(stylesCx.root, rootClassName)}
+      onClose={onClose}
+      closable={false}
+    />,
   );
 }

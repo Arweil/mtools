@@ -1,13 +1,17 @@
-import { cx } from '@emotion/css';
 import type { SiderProps } from 'antd';
 import { Layout, Menu } from 'antd';
 import React, { useMemo, useState } from 'react';
 import { usePrefixCls } from '../../utils';
+import useTokenExt from '../../utils/useTokenExt';
 import TabBar from '../components/TabBar';
 import TriggerElement from '../components/TriggerElement';
 import { LayoutContext } from '../context';
 import useMenu from '../hooks/useMenu';
-import { headerExtraStyle, tabbarStyle } from '../styles/layoutHermes';
+import {
+  useHermesHeaderExtraStyles,
+  useHermesLayoutStyles,
+  useHermesTabbarStyles,
+} from '../styles/useHermesStyles';
 import type { LayoutProps } from '../types';
 import { processHermesMenuLabels } from '../utils';
 
@@ -27,8 +31,12 @@ const LayoutHermes: React.FC<LayoutProps> = props => {
     headerContent,
   } = props;
   const { token, prefixCls, mtPrefixCls } = usePrefixCls();
+  const { tokenExt } = useTokenExt('hermes');
   const [collapsed, setCollapsed] = useState(false);
   const [canScroll, setCanScroll] = useState(false);
+  const { styles: layoutStyles } = useHermesLayoutStyles(tokenExt ?? {});
+  const { styles: headerExtraStyles, cx } = useHermesHeaderExtraStyles();
+  const { styles: tabbarStyles } = useHermesTabbarStyles();
   const {
     activeNav,
     menu,
@@ -68,7 +76,7 @@ const LayoutHermes: React.FC<LayoutProps> = props => {
 
   const tabbarContent = headerContent || (
     <TabBar
-      styles={tabbarStyle}
+      styles={tabbarStyles}
       tabbar={tabbar}
       selected={selectedTabbar}
       showScrollBtn={false}
@@ -80,7 +88,7 @@ const LayoutHermes: React.FC<LayoutProps> = props => {
 
   return (
     <LayoutContext.Provider value={layoutProviderValue}>
-      <Layout style={{ height: '100%' }} className={className}>
+      <Layout style={{ height: '100%' }} className={cx(layoutStyles.root, className)}>
         <Sider
           collapsible={collapsible}
           theme="light"
@@ -118,14 +126,15 @@ const LayoutHermes: React.FC<LayoutProps> = props => {
         <Layout>
           <Header
             style={{ backgroundColor: token.colorBgContainer }}
-            className={headerExtraStyle(prefixCls)}
+            className={headerExtraStyles.headerExtra}
           >
             {tabbarContent}
             {headerExtra && (
               <div
-                className={cx(`${prefixCls}-${mtPrefixCls}-header-extra-wrap`, {
-                  canScroll,
-                })}
+                className={cx(
+                  `${prefixCls}-${mtPrefixCls}-header-extra-wrap`,
+                  canScroll && 'canScroll',
+                )}
               >
                 {headerExtra}
               </div>

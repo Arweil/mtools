@@ -2,10 +2,10 @@ import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { ConfigProvider, Flex, Menu } from 'antd';
 import ResizeObserver from 'rc-resize-observer';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useLatest from '../hooks/useLatest';
 import useMove from '../hooks/useMove';
-import styles from '../styles/navbar';
+import useNavbarStyles from '../styles/useNavbarStyles';
 
 const theme = {
   components: {
@@ -27,6 +27,7 @@ export default function NavBar(props: MenuProps) {
   const rightBtnRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const needScroll = wrapperWidth < contentWidth;
+  const { styles } = useNavbarStyles();
 
   const transformMin = Math.min(0, wrapperWidth - contentWidth);
   const transformMax = 0;
@@ -45,7 +46,7 @@ export default function NavBar(props: MenuProps) {
     wrapRef,
     offsetX => {
       if (needScroll) {
-        setTransform(alignInRange(transform + offsetX));
+        setTransform(current => alignInRange(current + offsetX));
         return true;
       }
       return false;
@@ -55,8 +56,8 @@ export default function NavBar(props: MenuProps) {
   );
 
   useEffect(() => {
-    setTransform(alignInRange(transform));
-  }, [transformMax, transformMin]);
+    setTransform(current => alignInRange(current));
+  }, [alignInRange, transformMax, transformMin]);
 
   return (
     <ResizeObserver onResize={size => setWrapperWidth(size.width)}>

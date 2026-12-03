@@ -5,7 +5,7 @@ export interface LayoutContextProps {
   activeMenu: (key: string) => void;
   addTab: (info: string | { key?: string; label: string }) => void;
   removeTab: (key?: string) => void;
-  setOpenKey: (key: string) => void;
+  setOpenKey: (key: string | ((keys: string[]) => string[])) => void;
 }
 
 export const LayoutContext = React.createContext<LayoutContextProps>({

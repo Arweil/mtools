@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
-type Fn = (...args: any[]) => any;
-
-/** 原生防抖实现，无 lodash 依赖 */
-function debounce<T extends Fn>(fn: T, delay: number) {
+/** 无第三方依赖的防抖实现 */
+function debounce<TArgs extends unknown[], TResult>(
+  fn: (...args: TArgs) => TResult,
+  delay: number,
+) {
   let timerId: ReturnType<typeof setTimeout> | null = null;
 
-  const debounced = (...args: Parameters<T>) => {
+  const debounced = (...args: TArgs) => {
     if (timerId) clearTimeout(timerId);
     timerId = setTimeout(() => fn(...args), delay);
   };
@@ -23,11 +24,17 @@ function debounce<T extends Fn>(fn: T, delay: number) {
 
 export { debounce };
 
-export default function useDebounceFn<T extends Fn>(func: T, delay: number) {
+export default function useDebounceFn<TArgs extends unknown[], TResult>(
+  func: (...args: TArgs) => TResult,
+  delay: number,
+) {
   const funcRef = useRef(func);
   funcRef.current = func;
   // 通过 ref 调用获取最新回调，避免渲染时 debounced 函数被重新创建
-  const debounced = useMemo(() => debounce((...args) => funcRef.current(...args), delay), [delay]);
+  const debounced = useMemo(
+    () => debounce((...args: TArgs) => funcRef.current(...args), delay),
+    [delay],
+  );
 
   useEffect(() => {
     return () => {

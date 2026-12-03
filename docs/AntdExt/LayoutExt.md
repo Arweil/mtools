@@ -6,14 +6,11 @@ toc: menu
 # LayoutExt
 
 ## 示例（zeus）
-<code src="../../packages/antd-ext/examples/LayoutV2/zeus" iframe="500"></code>
+<code src="../../packages/antd-ext/examples/LayoutExt/zeus" iframe="500"></code>
 
 
 ## 示例（hermes）
-<code src="../../packages/antd-ext/examples/LayoutV2/hermes.tsx" iframe="500"></code>
-
-## 示例（BaseLayoutExt）
-<code src="../../packages/antd-ext/examples/LayoutV2/BaseLayoutExt.tsx" iframe="500"></code>
+<code src="../../packages/antd-ext/examples/LayoutExt/hermes.tsx" iframe="500"></code>
 
 ## API
 
@@ -34,11 +31,11 @@ toc: menu
 | siderWidth | 侧边栏宽度 | number | 134 |
 | trigger | 自定义 trigger，设置为 null 时隐藏 trigger | (collapsed: boolean) => ReactNode | - |
 
-## LayoutV2.useLayout
+## LayoutExt.useLayout
 
-当你需要控制LayoutV2的状态，如：导航激活\菜单打开\菜单激活\tab等状态时，可以使用useLayout。
+当你需要控制LayoutExt的状态，如：导航激活\菜单打开\菜单激活\tab等状态时，可以使用useLayout。
 
-`LayoutV2.useLayout`返回一个对象，包含以下方法：
+`LayoutExt.useLayout`返回一个对象，包含以下方法：
 
 | 方法 | 说明 | 类型 |
 | --- | --- | --- |

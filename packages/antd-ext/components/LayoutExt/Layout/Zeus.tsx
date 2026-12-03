@@ -7,7 +7,7 @@ import TabBar from '../components/TabBar';
 import TriggerElement from '../components/TriggerElement';
 import { LayoutContext } from '../context';
 import useMenu from '../hooks/useMenu';
-import { tabbarStyle } from '../styles/layoutZeus';
+import { useZeusLayoutStyles, useZeusTabbarStyles } from '../styles/useZeusStyles';
 import type { LayoutProps } from '../types';
 import { processZeusMenuLabels } from '../utils';
 
@@ -28,7 +28,7 @@ const theme = {
   },
 };
 
-const LayoutZeus: React.FC<LayoutProps> = React.forwardRef((props, ref) => {
+const LayoutZeus: React.FC<LayoutProps> = props => {
   const {
     className,
     collapsible,
@@ -43,6 +43,8 @@ const LayoutZeus: React.FC<LayoutProps> = React.forwardRef((props, ref) => {
   } = props;
   const { prefixCls } = usePrefixCls();
   const [collapsed, setCollapsed] = useState(false);
+  const { styles: layoutStyles } = useZeusLayoutStyles();
+  const { styles: tabbarStyles } = useZeusTabbarStyles();
   const {
     navbar,
     selectedNav,
@@ -81,7 +83,7 @@ const LayoutZeus: React.FC<LayoutProps> = React.forwardRef((props, ref) => {
 
   const tabbarContent = headerContent || (
     <TabBar
-      styles={tabbarStyle}
+      styles={tabbarStyles}
       tabbar={tabbar}
       selected={selectedTabbar}
       onSelect={onSelectTarbar}
@@ -91,7 +93,7 @@ const LayoutZeus: React.FC<LayoutProps> = React.forwardRef((props, ref) => {
 
   return (
     <LayoutContext.Provider value={layoutProviderValue}>
-      <Layout className={className}>
+      <Layout className={`${layoutStyles.root} ${className ?? ''}`}>
         <Sider
           className={`${prefixCls}-zeus-sider`}
           collapsed={collapsed}
@@ -145,6 +147,6 @@ const LayoutZeus: React.FC<LayoutProps> = React.forwardRef((props, ref) => {
       </Layout>
     </LayoutContext.Provider>
   );
-});
+};
 
-export default React.memo(LayoutZeus);
+export default LayoutZeus;

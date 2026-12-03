@@ -1,8 +1,8 @@
 import type { RadioGroupProps } from 'antd';
-import { ConfigProvider, Radio } from 'antd';
-import { useMemo } from 'react';
+import { Radio } from 'antd';
 import type { Theme } from '../ConfigProviderExt/context';
-import useMapTheme from '../utils/useMapTheme';
+import renderWithTheme from '../utils/renderWithTheme';
+import useTokenExt from '../utils/useTokenExt';
 import useStyles from './useStyles';
 
 export interface RadioGroupExtProps extends RadioGroupProps {
@@ -10,28 +10,18 @@ export interface RadioGroupExtProps extends RadioGroupProps {
 }
 
 export default function RadioGroupExt(props: RadioGroupExtProps) {
-  const { className, theme, ...restProps } = props;
-  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
-  const { styles, cx } = useStyles({ theme: customTheme, tokenExt });
+  const { className, theme: themeProp, optionType, ...restProps } = props;
+  const { themeConfig, tokenExt, theme } = useTokenExt(themeProp);
+  const { styles, cx } = useStyles({ tokenExt });
+  const isButtonGroup = optionType === 'button';
 
-  const p: RadioGroupProps = useMemo(
-    () =>
-      ({
-        hermes: {
-          optionType: 'button',
-          buttonStyle: 'solid',
-        } as RadioGroupProps,
-        zeus: {
-          optionType: 'button',
-          buttonStyle: 'solid',
-        } as RadioGroupProps,
-      }[customTheme]),
-    [customTheme],
+  const radioGroup = (
+    <Radio.Group
+      {...restProps}
+      optionType={optionType}
+      className={cx(isButtonGroup && theme && styles.button, className)}
+    />
   );
 
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <Radio.Group className={cx(styles.root, className)} {...restProps} {...p} />
-    </ConfigProvider>
-  );
+  return renderWithTheme(themeProp, themeConfig, radioGroup);
 }

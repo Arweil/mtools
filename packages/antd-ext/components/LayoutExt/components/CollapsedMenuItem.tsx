@@ -1,8 +1,7 @@
-import { cx } from '@emotion/css';
 import { Flex, Typography } from 'antd';
 import React from 'react';
 import { usePrefixCls } from '../../utils';
-import styles from '../styles/menuItem';
+import useMenuItemStyles from '../styles/useMenuItemStyles';
 
 /**
  * 折叠后的菜单项
@@ -12,6 +11,7 @@ import styles from '../styles/menuItem';
  */
 function CollapsedMenuItem({ icon, label }: { icon: React.ReactNode; label: React.ReactNode }) {
   const { prefixCls } = usePrefixCls();
+  const { styles, cx } = useMenuItemStyles();
 
   return (
     <Flex

@@ -1,9 +1,9 @@
 import { css as reactcss, Global } from '@emotion/react';
 import { Flex, LayoutExt } from '@m-tools/antd-ext';
-import type { ITab } from '@m-tools/antd-ext/LayoutExt/LayoutHermesExt';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import menu from './menu.json';
 
+type ITab = { code: string | number; label: string };
 type MenuItem = {
   url: string;
   name: string;
@@ -62,14 +62,14 @@ export default function Index() {
           const newTabs = tabs.filter(item => item.code !== key);
 
           if (tabActive === key) {
-            const active = newTabs[index - 1].code;
+            const active = newTabs[index - 1]?.code ?? newTabs[index]?.code ?? '';
             setTabActive(active);
             setSelectedKeys([active + '']);
           }
 
           setTabs(newTabs);
         }}
-        setTitle={collapsed => {
+        setTitle={() => {
           return (
             <Flex
               align="center"
@@ -105,13 +105,15 @@ export default function Index() {
           const ele = tabs.find(item => item.code === key);
           if (!ele && key) {
             const node = findNodeByUrl(menu, key);
-            setTabs([
-              ...tabs,
-              {
-                code: key,
-                label: node.name,
-              },
-            ]);
+            if (node) {
+              setTabs([
+                ...tabs,
+                {
+                  code: key,
+                  label: node.name,
+                },
+              ]);
+            }
           }
 
           setTabActive(key);

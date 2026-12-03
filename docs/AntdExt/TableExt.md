@@ -5,34 +5,64 @@ toc: menu
 
 # TableExt
 
-## 示例
+`TableExt` 基于 antd `Table` 封装，提供首屏骨架屏（覆盖表头、单元格与 summary）、单元格多行省略 tooltip、空态文案与 antd-ext 主题等业务默认。
 
-<code src="../../packages/antd-ext/examples/TableExt/base"></code>
+> 分页默认行为：总条数超过首页尺寸时显示分页器，否则隐藏；`pagination: false` 关闭分页。
 
-<code src="../../packages/antd-ext/examples/TableExt/customPageSizeOptions"></code>
+## 基础用法
 
-<code src="../../packages/antd-ext/examples/TableExt/columnsGroup"></code>
+通过 `ConfigProviderExt` 的 `themeExt` 全局配置主题，`TableExt` 继承全局主题，切换查看 hermes / zeus / 无主题 的样式差异。
 
-<code src="../../packages/antd-ext/examples/TableExt/customTooltip"></code>
+<code src="../../packages/antd-ext/examples/TableExt/basic.tsx"></code>
 
-## 逻辑拓展
-在原有的Table基础上拓展了如下属性：
-| 属性 | 说明 | 类型 | 默认值 | 版本 |
-| --- | --- | --- | --- | --- |
-| useSkeleton | 首屏展示骨架屏，状态会从loading同步，所以需要和loading属性一起使用 | boolean | - | 0.0.1-alpha.4 |
-| emptyDesc | 没有数据展示的文案 | string | "没有数据" | 0.0.1-alpha.4 |
-| useEmpty | 没有数据始终显示“没有数据”的样式 | boolean | false | 0.6.4-alpha.0 |
-| cellEllipsisRows | 单元格最多展示的行数，超出的行数会用省略号（...）显示 | number | 1 | 0.8.3 |
-| tdTooltip | 单元格的tooltip | TooltipProps | - | 1.5.8 |
+## 前端分页
 
-在原有的列属性上拓展了如下属性：
-| 属性 | 说明 | 类型 | 默认值 | 版本 |
-| --- | --- | --- | --- | --- |
-| useDefaultRender | 是否使用TableExt处理过的列render。 | boolean | - | 0.0.1-alpha.4 |
-| hidden | 是否隐藏列 | boolean | - | 0.0.1-alpha.4 |
+传入全量数据，TableExt 自动分页：总条数超过首页尺寸时显示分页器（含"共 N 条数据"文案），否则隐藏。
 
-新增了一些交互：
-1. 表格中的内容最多展示一行，超出一行的内容会展示省略号（...），hover状态下会展示tooltip，显示全部内容。
-2. 分页逻辑：总条数超过10条，显示分页器，不超过10条隐藏分页器，pagination为 false 不启用分页。比如：总条数11条，显示分页器，页尺寸调整为20，依旧显示分页器。
-3. 启用骨架屏 { useSkeleton: true }后，*只有第一屏才会展示骨架屏*，后续的分页请求使用的是loading，而不是骨架屏。骨架屏覆盖：行选择器，列标题，表格内容。
-4. 启用骨架屏后，没有数据的状态为不展示列标题；不启用骨架屏，使用原始的antd的没有数据的行为。
+<code src="../../packages/antd-ext/examples/TableExt/pagination.tsx"></code>
+
+## 骨架屏
+
+`useSkeleton` 在首次加载且无数据时展示骨架行（覆盖表头与单元格）；点"重新加载"可重新查看首屏骨架效果。
+
+<code src="../../packages/antd-ext/examples/TableExt/skeleton.tsx"></code>
+
+## 单元格省略与 tooltip
+
+`cellEllipsisRows` 控制单元格省略行数（antd 原生仅支持单行），超出后省略并 hover 展示 tooltip；`tdTooltip` 可配置该 tooltip。
+
+<code src="../../packages/antd-ext/examples/TableExt/ellipsis.tsx"></code>
+
+## 空态
+
+`useEmpty` 在无数据时展示独立空态样式（不含表头），`emptyDesc` 自定义文案。
+
+<code src="../../packages/antd-ext/examples/TableExt/empty.tsx"></code>
+
+## summary 骨架
+
+`useSkeleton` 首屏骨架期间，`TableExt.Summary.Cell` 自动渲染骨架（与表格体一致）；照常用 `summary` 写 `<TableExt.Summary.Row><TableExt.Summary.Cell>` 即可，无需手动处理 fetching。
+
+<code src="../../packages/antd-ext/examples/TableExt/summary.tsx"></code>
+
+## API
+
+除下列扩展属性外，其余属性与 antd `Table` 保持一致。
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| columns | 表格列配置 | [ColumnsTypeExt[]](#columntypeext) | - |
+| useSkeleton | 首屏骨架屏，仅首次 `loading=true` 且无数据时展示骨架行 | boolean | false |
+| emptyDesc | 空数据文案 | string | - |
+| useEmpty | 无数据时展示独立空态样式（不含表头） | boolean | false |
+| cellEllipsisRows | 单元格省略行数，超出省略并 tooltip 展示全部 | number | 1 |
+| tdTooltip | 单元格省略时 tooltip 的配置 | TooltipProps | - |
+| theme | 局部指定 antd-ext 主题，优先级高于外层 `ConfigProviderExt themeExt` | `'hermes' \| 'zeus'` | - |
+
+### ColumnTypeExt
+
+继承 antd `ColumnType`，新增以下属性：
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| useDefaultRender | 是否使用 TableExt 处理过的默认 render（骨架屏 / 空值 / 省略 tooltip）；设 `false` 时该列直接用自己的 `render`，不包裹 | boolean | true |

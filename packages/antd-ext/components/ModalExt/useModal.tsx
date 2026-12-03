@@ -1,23 +1,24 @@
 import { Modal } from 'antd';
-import { useMapTheme, usePrefixCls } from '../utils';
-import process from './process';
+import { usePrefixCls } from '../utils';
+import useTokenExt from '../utils/useTokenExt';
+import processModalConfig from './process';
 import type { HookAPIExt, ModalFuncPropsExt, ModalReturnType } from './types';
 import useStyles from './useStyles';
 
 export default function useModal(): [HookAPIExt, ModalReturnType[1]] {
   const [api, contextHolder] = Modal.useModal();
-  const { theme, tokenExt } = useMapTheme({});
+  const { theme, tokenExt } = useTokenExt();
   const { styles: modalStyles, cx } = useStyles({ theme, tokenExt });
   const { prefixCls, mtPrefixCls } = usePrefixCls();
 
   const modal = (config: ModalFuncPropsExt) => {
-    if (['zeus', 'hermes'].includes(theme)) {
+    if (theme) {
       const {
         type = 'confirm',
         content,
         className,
         ...rest
-      } = process({ ...config, prefixCls, mtPrefixCls });
+      } = processModalConfig({ ...config, prefixCls, mtPrefixCls });
 
       return api[type]({
         icon: null,

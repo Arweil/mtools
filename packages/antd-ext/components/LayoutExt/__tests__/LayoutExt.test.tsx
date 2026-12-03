@@ -1,16 +1,16 @@
 import { render } from '@testing-library/react';
-import { ConfigProvider } from 'antd';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
+import ConfigProviderExt from '../../ConfigProviderExt';
 import LayoutExt from '../index';
+import type { LayoutExtProps } from '../types';
 
-function renderWithProvider(ui: React.ReactElement) {
-  return render(<ConfigProvider>{ui}</ConfigProvider>);
+function renderWithProvider(ui: React.ReactElement, themeExt: LayoutExtProps['theme'] = 'hermes') {
+  return render(<ConfigProviderExt themeExt={themeExt}>{ui}</ConfigProviderExt>);
 }
 
-// LayoutExt (old structure) has many required props — build a minimal valid set
 const noop = () => {};
-const minimalProps = {
+const minimalProps: LayoutExtProps = {
   menu: [],
   openKeys: [],
   selectedKeys: [],
@@ -36,6 +36,21 @@ describe('LayoutExt', () => {
 
   it('renders with zeus theme without crash', () => {
     const { container } = renderWithProvider(<LayoutExt {...minimalProps} theme="zeus" />);
+    expect(container).toBeTruthy();
+  });
+
+  it('uses ConfigProviderExt theme when theme prop is omitted', () => {
+    const { container } = renderWithProvider(<LayoutExt {...minimalProps} />, 'zeus');
+    expect(container.querySelector('.ant-zeus-sider')).toBeTruthy();
+  });
+
+  it('renders when history.listen is not provided', () => {
+    const { container } = renderWithProvider(
+      <LayoutExt
+        {...minimalProps}
+        history={{ push: noop, location: { pathname: '/home', search: '' } }}
+      />,
+    );
     expect(container).toBeTruthy();
   });
 

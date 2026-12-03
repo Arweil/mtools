@@ -1,30 +1,42 @@
-import type { ValueType } from '@rc-component/mini-decimal';
 import type { InputNumberProps } from 'antd';
-import { ConfigProvider, InputNumber, Space } from 'antd';
+import { InputNumber, Space } from 'antd';
+import { cx } from 'antd-style';
 import { FormItemInputContext } from 'antd/es/form/context';
-import classNames from 'classnames';
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
-import OutLineWrapper from '../OutLineWrapper';
 import { SwapRightOutlined } from '../icon';
-import { useMapTheme, usePrefixCls } from '../utils';
-import { css } from '../utils/emotion';
-import useStyles from './useStyles';
+import OutLineWrapper from '../OutLineWrapper';
+import { usePrefixCls } from '../utils';
+import renderWithTheme from '../utils/renderWithTheme';
+import useTokenExt from '../utils/useTokenExt';
 import { getRangeNumberStyle } from './style';
+import useStyles from './useStyles';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type RangeNumberVal = [number | null, number | null];
+export type RangeNumberVariant = Extract<InputNumberProps['variant'], 'outlined' | 'borderless'>;
+export type RangeNumberInputProps = Omit<
+  InputNumberProps<number>,
+  | 'value'
+  | 'defaultValue'
+  | 'onChange'
+  | 'onBlur'
+  | 'disabled'
+  | 'placeholder'
+  | 'variant'
+  | 'styles'
+>;
 
-export interface RangeNumberExtProps {
+interface RangeNumberCoreProps {
   value?: RangeNumberVal;
   onChange?: (val: RangeNumberVal) => void;
   placeholder?: [string, string];
   disabled?: boolean;
-  bordered?: boolean;
+  variant?: RangeNumberVariant;
   className?: string;
-  beforeInputNumberProps?: InputNumberProps;
-  afterInputNumberProps?: InputNumberProps;
+  beforeInputNumberProps?: RangeNumberInputProps;
+  afterInputNumberProps?: RangeNumberInputProps;
 }
 
 export interface OutlineProps {
@@ -33,13 +45,14 @@ export interface OutlineProps {
   isRequired?: boolean;
 }
 
-export interface RangeNumberExtMixProps extends RangeNumberExtProps, OutlineProps {
+export interface RangeNumberExtProps extends RangeNumberCoreProps, OutlineProps {
   theme?: Theme;
+  'aria-required'?: boolean | 'false' | 'true';
 }
 
 // ── Inline styles ────────────────────────────────────────────────────────────
 
-const outlineInjectStyle = (prefixCls: string, mtPrefixCls: string) => css`
+const outlineInjectStyle = (prefixCls: string, mtPrefixCls: string) => `
   .${prefixCls}-input-number-input {
     width: 100%;
     padding: 4px 0;
@@ -60,17 +73,18 @@ const outlineInjectStyle = (prefixCls: string, mtPrefixCls: string) => css`
 
 // ── Core component ───────────────────────────────────────────────────────────
 
-function isNoVal(val: number | null | undefined) {
-  return val === undefined || val === null;
+function sortRangeValue(value: RangeNumberVal): RangeNumberVal {
+  if (value[0] == null || value[1] == null) return value;
+  return value[0] <= value[1] ? value : [value[1], value[0]];
 }
 
-function RangeNumberCore(props: RangeNumberExtProps) {
+function RangeNumberCore(props: RangeNumberCoreProps) {
   const [val, setVal] = useState<RangeNumberVal>([null, null]);
   const {
     value,
     placeholder,
     disabled,
-    bordered = true,
+    variant = 'outlined',
     className,
     onChange,
     beforeInputNumberProps,
@@ -81,48 +95,44 @@ function RangeNumberCore(props: RangeNumberExtProps) {
   const { status: contextStatus } = useContext(FormItemInputContext);
 
   useEffect(() => {
-    if (value !== undefined) setVal(value);
+    setVal(value ?? [null, null]);
   }, [value]);
 
-  const classname = useMemo(
-    () =>
-      classNames(
-        `${prefixCls}-${mtPrefixCls}-number-range`,
-        getRangeNumberStyle(token, prefixCls),
-        disabled ? `${prefixCls}-${mtPrefixCls}-number-range-disabled` : undefined,
-        bordered ? undefined : `${prefixCls}-${mtPrefixCls}-number-range-borderless`,
-        contextStatus ? `${prefixCls}-${mtPrefixCls}-number-range-${contextStatus}` : undefined,
-        className,
-      ),
-    [token, prefixCls, disabled, bordered, contextStatus, className, mtPrefixCls],
+  const classname = cx(
+    `${prefixCls}-${mtPrefixCls}-number-range`,
+    getRangeNumberStyle(token, prefixCls),
+    disabled ? `${prefixCls}-${mtPrefixCls}-number-range-disabled` : undefined,
+    variant === 'borderless' ? `${prefixCls}-${mtPrefixCls}-number-range-borderless` : undefined,
+    contextStatus ? `${prefixCls}-${mtPrefixCls}-number-range-${contextStatus}` : undefined,
+    className,
   );
 
-  const onBeforeInputNumberChange = useCallback(
-    (_val: ValueType | null) => {
-      const valCopy: RangeNumberVal = [...val];
-      valCopy[0] = _val as number;
-      setVal(valCopy);
-      onChange && onChange(valCopy);
-    },
-    [val, onChange],
-  );
+  const triggerChange = (nextValue: RangeNumberVal) => {
+    setVal(nextValue);
+    onChange?.(nextValue);
+  };
 
-  const onAfterInputNumberChange = useCallback(
-    (_val: ValueType | null) => {
-      const valCopy: RangeNumberVal = [...val];
-      valCopy[1] = _val as number;
-      setVal(valCopy);
-      onChange && onChange(valCopy);
-    },
-    [val, onChange],
-  );
+  const handleBeforeInputNumberChange = (nextBeforeValue: number | null) => {
+    triggerChange([nextBeforeValue, val[1]]);
+  };
 
-  const onBlur = useCallback(() => {
-    if (val === undefined || val.length < 2 || isNoVal(val[0]) || isNoVal(val[1])) return;
-    const finVal: RangeNumberVal = [...val.sort((a, b) => (a || 0) - (b || 0))];
-    setVal(finVal);
-    onChange && onChange(finVal);
-  }, [val, onChange]);
+  const handleAfterInputNumberChange = (nextAfterValue: number | null) => {
+    triggerChange([val[0], nextAfterValue]);
+  };
+
+  const handleBlur = () => {
+    const sortedValue = sortRangeValue(val);
+    if (sortedValue === val) return;
+    triggerChange(sortedValue);
+  };
+
+  const handleBeforeInputNumberBlur: NonNullable<InputNumberProps<number>['onBlur']> = () => {
+    handleBlur();
+  };
+
+  const handleAfterInputNumberBlur: NonNullable<InputNumberProps<number>['onBlur']> = () => {
+    handleBlur();
+  };
 
   return (
     <div className={classname}>
@@ -133,8 +143,9 @@ function RangeNumberCore(props: RangeNumberExtProps) {
           placeholder={placeholder && placeholder[0]}
           variant="borderless"
           value={val[0]}
-          onChange={onBeforeInputNumberChange}
-          onBlur={onBlur}
+          onChange={handleBeforeInputNumberChange}
+          onBlur={handleBeforeInputNumberBlur}
+          styles={{ root: { outline: 'none' } }}
         />
         <div className={`${prefixCls}-${mtPrefixCls}-number-range-separator`}>
           <SwapRightOutlined />
@@ -145,8 +156,9 @@ function RangeNumberCore(props: RangeNumberExtProps) {
           placeholder={placeholder && placeholder[1]}
           variant="borderless"
           value={val[1]}
-          onChange={onAfterInputNumberChange}
-          onBlur={onBlur}
+          onChange={handleAfterInputNumberChange}
+          onBlur={handleAfterInputNumberBlur}
+          styles={{ root: { outline: 'none' } }}
         />
       </Space.Compact>
     </div>
@@ -155,31 +167,37 @@ function RangeNumberCore(props: RangeNumberExtProps) {
 
 // ── Public export ─────────────────────────────────────────────────────────────
 
-export default function RangeNumberExt(props: RangeNumberExtMixProps) {
+export default function RangeNumberExt(props: RangeNumberExtProps) {
   const { className, theme, outline, label, isRequired, disabled, ...restProps } = props;
-  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
-  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
+  const { theme: finTheme, tokenExt, themeConfig } = useTokenExt(theme);
+  const { styles, cx: stylesCx } = useStyles({ theme: finTheme, tokenExt });
   const { mtPrefixCls } = usePrefixCls();
 
   if (outline) {
-    return (
-      <ConfigProvider theme={themeConfig}>
-        <OutLineWrapper
-          label={label}
-          injectStyle={(prefixCls) => outlineInjectStyle(prefixCls, mtPrefixCls)}
-          disabled={disabled}
-          isRequired={isRequired ?? restProps['aria-required'] === 'true'}
-          className={cx(styles.outline, className)}
-        >
-          <RangeNumberCore {...restProps} disabled={disabled as boolean} bordered={false} />
-        </OutLineWrapper>
-      </ConfigProvider>
+    return renderWithTheme(
+      theme,
+      themeConfig,
+      <OutLineWrapper
+        label={label}
+        injectStyle={prefixCls => outlineInjectStyle(prefixCls, mtPrefixCls)}
+        disabled={disabled}
+        isRequired={isRequired ?? restProps['aria-required'] === 'true'}
+        className={stylesCx(styles.outline, className)}
+        theme={finTheme}
+        tokenExt={tokenExt}
+      >
+        <RangeNumberCore {...restProps} disabled={disabled} variant="borderless" />
+      </OutLineWrapper>,
     );
   }
 
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <RangeNumberCore {...restProps} disabled={disabled as boolean} className={cx(styles.root, className)} />
-    </ConfigProvider>
+  return renderWithTheme(
+    theme,
+    themeConfig,
+    <RangeNumberCore
+      {...restProps}
+      disabled={disabled}
+      className={stylesCx(styles.root, className)}
+    />,
   );
 }

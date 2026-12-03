@@ -1,16 +1,17 @@
 import { CloseOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import type { UploadFile, UploadProps } from 'antd';
-import { ConfigProvider, Flex, Progress, Upload } from 'antd';
+import { Flex, Progress, Upload } from 'antd';
 import classNames from 'classnames';
 import React from 'react';
 import ButtonExt from '../ButtonExt';
 import type { Theme } from '../ConfigProviderExt/context';
-import useMapTheme from '../utils/useMapTheme';
 import { usePrefixCls } from '../utils';
-import useStyles from './useStyles';
+import renderWithTheme from '../utils/renderWithTheme';
+import useTokenExt from '../utils/useTokenExt';
 import other from './img/other.svg';
 import pdf from './img/pdf.svg';
 import word from './img/word.svg';
+import useStyles from './useStyles';
 
 const { Dragger } = Upload;
 
@@ -25,7 +26,7 @@ function getType(name: string) {
   );
 }
 
-const mapping = {
+const mapping: Record<string, (file: UploadFile) => React.ReactElement> = {
   image: (file: UploadFile) => {
     let src = '';
     if (file.url) {
@@ -50,22 +51,26 @@ export default function UploadExt(props: UploadExtProps) {
   const { mtPrefixCls } = usePrefixCls();
   const { children, className, listType, itemRender, maxCount, theme, ...restProps } = props;
 
-  const { themeConfig, tokenExt, theme: customTheme } = useMapTheme({ theme });
-  const { styles, cx } = useStyles({ theme: customTheme, tokenExt });
+  const { theme: finTheme, tokenExt, themeConfig } = useTokenExt(theme);
+  const { styles, cx } = useStyles({ tokenExt });
 
-  // listType不传值时默认使用自定义改造的picture-card
-  const isCustomPictureCard = !listType;
-  const internalListType = listType || 'picture-card';
+  // listType 不传时启用自定义 picture-card 行列表模式
+  const isPictureCard = !listType;
+  const internalListType = listType ?? 'picture-card';
+
   const uploadClassName = cx(
-    styles.root,
-    classNames(className, isCustomPictureCard ? `${mtPrefixCls}-upload-picture-card-wrapper` : ''),
+    isPictureCard && styles.pictureCard,
+    classNames(className, isPictureCard ? `${mtPrefixCls}-upload-picture-card-wrapper` : ''),
   );
 
   const UploadBtn = (
-    <button className={`${mtPrefixCls}-upload-btn`}>
-      <UploadOutlined />
+    <ButtonExt
+      icon={<UploadOutlined />}
+      type="text"
+      styles={{ root: { backgroundColor: 'transparent' } }}
+    >
       上传文件
-    </button>
+    </ButtonExt>
   );
 
   const getSpecificFileType = (file: UploadFile) => {
@@ -78,62 +83,71 @@ export default function UploadExt(props: UploadExtProps) {
 
   const getFileIcon = (file: UploadFile) => {
     if (!file) return;
-    const renderIcon = mapping[getSpecificFileType(file)] || (() => <img src={other} />);
+    const specificType = getSpecificFileType(file);
+    const renderIcon = (specificType && mapping[specificType]) || (() => <img src={other} />);
     return <div className={`${mtPrefixCls}-upload-file-icon`}>{renderIcon(file)}</div>;
   };
 
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <Upload
-        className={uploadClassName}
-        maxCount={maxCount}
-        itemRender={(originNode, file, fileList, actions) => {
-          if (typeof itemRender === 'function') {
-            return itemRender(originNode, file, fileList, actions);
-          }
-          if (!isCustomPictureCard) {
-            return originNode;
-          }
-          const { status, percent } = file;
-          const { remove } = actions;
-          return (
-            <Flex
-              className={classNames(`${mtPrefixCls}-upload-list-item`, `status-${status}`)}
-              justify="space-between"
-              align="center"
-            >
-              {status === 'uploading' && (
-                <Flex vertical justify="center" align="center" flex={1}>
-                  上传中
-                  <Progress type="line" percent={percent} size={[88, 2]} showInfo={false} />
+  const reachedMaxCount = maxCount !== undefined && (restProps.fileList?.length ?? 0) >= maxCount;
+
+  const defaultTrigger = reachedMaxCount
+    ? null
+    : isPictureCard
+    ? UploadBtn
+    : (listType !== undefined && ['picture-card', 'picture-circle'].includes(listType) && (
+        <PlusOutlined />
+      )) || <ButtonExt>上传</ButtonExt>;
+
+  return renderWithTheme(
+    finTheme,
+    themeConfig,
+    <Upload
+      className={uploadClassName}
+      maxCount={maxCount}
+      itemRender={(originNode, file, fileList, actions) => {
+        if (typeof itemRender === 'function') {
+          return itemRender(originNode, file, fileList, actions);
+        }
+        if (!isPictureCard) {
+          return originNode;
+        }
+        const { status, percent } = file;
+        const { remove } = actions;
+        return (
+          <Flex
+            className={classNames(`${mtPrefixCls}-upload-list-item`, `status-${status}`)}
+            justify="space-between"
+            align="center"
+          >
+            {status === 'uploading' && (
+              <Flex vertical justify="center" align="center" flex={1}>
+                上传中
+                <Progress
+                  type="line"
+                  percent={percent}
+                  size={['100%', 2]}
+                  style={{ marginTop: 5 }}
+                  showInfo={false}
+                />
+              </Flex>
+            )}
+            {(status === 'done' || status === 'error') && (
+              <>
+                <Flex align="center">
+                  {getFileIcon(file)}
+                  <span title={file.name}>{file.name}</span>
                 </Flex>
-              )}
-              {(status === 'done' || status === 'error') && (
-                <>
-                  <Flex align="center" className={`${mtPrefixCls}-upload-list-item-file`}>
-                    {getFileIcon(file)}
-                    <span title={file.name} className={`${mtPrefixCls}-upload-file-title`}>
-                      {file.name}
-                    </span>
-                  </Flex>
-                  <CloseOutlined className={`${mtPrefixCls}-upload-close-btn`} onClick={remove} />
-                </>
-              )}
-            </Flex>
-          );
-        }}
-        listType={internalListType}
-        {...restProps}
-      >
-        {children ||
-          (restProps.fileList?.length >= maxCount
-            ? null
-            : (isCustomPictureCard && UploadBtn) ||
-              (['picture-card', 'picture-circle'].includes(listType) && <PlusOutlined />) || (
-                <ButtonExt>上传</ButtonExt>
-              ))}
-      </Upload>
-    </ConfigProvider>
+                <CloseOutlined style={{ color: tokenExt.colorBlackL2 }} onClick={remove} />
+              </>
+            )}
+          </Flex>
+        );
+      }}
+      listType={internalListType}
+      {...restProps}
+    >
+      {children || defaultTrigger}
+    </Upload>,
   );
 }
 

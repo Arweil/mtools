@@ -1,15 +1,13 @@
-import type { SelectProps, TooltipProps } from 'antd';
-import { ConfigProvider, Select, Typography } from 'antd';
+import type { GetProp, SelectProps, TooltipProps } from 'antd';
+import { Select, Typography } from 'antd';
 import type { BaseOptionType, DefaultOptionType } from 'antd/es/select';
-import classNames from 'classnames';
-import React, { useCallback, useRef, useState, useMemo } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import type { Theme } from '../ConfigProviderExt/context';
 import NotFoundContent from '../NotFoundContent';
 import OutLineWrapper from '../OutLineWrapper';
-import { css } from '../utils/emotion';
-import useMapTheme from '../utils/useMapTheme';
+import { mergeSemanticStyles, usePrefixCls } from '../utils';
+import renderWithTheme from '../utils/renderWithTheme';
 import useTokenExt from '../utils/useTokenExt';
-import { useMapTheme as useMapThemeUtil, usePrefixCls } from '../utils';
 import useStyles from './useStyles';
 
 // ── SelectItem helpers ───────────────────────────────────────────────────────
@@ -26,7 +24,7 @@ export function SelectItemWrapperWithComp(props: SelectItemWrapperProps): JSX.El
   const { prefixCls, mtPrefixCls } = usePrefixCls();
   return multiple ? (
     <div className={`${prefixCls}-${mtPrefixCls}-select-item-wrapper`}>
-      <span className={classNames(`${prefixCls}-${mtPrefixCls}-select-checkbox`)}>
+      <span className={`${prefixCls}-${mtPrefixCls}-select-checkbox`}>
         <span className={`${prefixCls}-${mtPrefixCls}-select-checkbox-inner`} />
       </span>
       <div className={`${prefixCls}-${mtPrefixCls}-select-content`}>{children}</div>
@@ -54,37 +52,38 @@ export function SelectItemWrapper(props: SelectItemWrapperProps): JSX.Element {
   if (multiple) {
     return (
       <SelectItemWrapperWithComp multiple={multiple}>
-        <SelectItemContent disabled={disabled} tooltip={tooltip}>{children}</SelectItemContent>
+        <SelectItemContent disabled={disabled} tooltip={tooltip}>
+          {children}
+        </SelectItemContent>
       </SelectItemWrapperWithComp>
     );
   }
-  return <SelectItemContent disabled={disabled} tooltip={tooltip}>{children}</SelectItemContent>;
+  return (
+    <SelectItemContent disabled={disabled} tooltip={tooltip}>
+      {children}
+    </SelectItemContent>
+  );
 }
 
 // ── Tooltip style hook ───────────────────────────────────────────────────────
 
 export function useSelectTooltipStyle(data: { theme?: Theme; tooltip?: TooltipProps }) {
   const { theme, tooltip } = data;
-  const tokenExt = useTokenExt(theme);
-  return useMemo(
-    () =>
-      ({
-        hermes: {
-          color: tokenExt.colorWhite,
-          overlayStyle: { maxWidth: 280 },
-          overlayInnerStyle: { color: tokenExt.colorBlackL1 },
-          ...tooltip,
-        },
-        zeus: {
-          color: tokenExt.colorWhite,
-          overlayStyle: { maxWidth: 280 },
-          overlayInnerStyle: { color: tokenExt.colorBlackL1 },
-          ...tooltip,
-        },
-        default: {},
-      }[theme]),
-    [theme, tooltip, tokenExt],
-  );
+  const { tokenExt } = useTokenExt(theme);
+  return useMemo(() => {
+    const tooltipStyles: TooltipStyles = {
+      root: { maxWidth: 280 },
+      container: { color: tokenExt.colorBlackL1 },
+    };
+
+    if (!theme) return tooltip;
+
+    return {
+      color: tokenExt.colorWhite,
+      ...tooltip,
+      styles: mergeSemanticStyles(tooltipStyles, tooltip?.styles),
+    };
+  }, [theme, tooltip, tokenExt]);
 }
 
 // ── Core SelectExt ───────────────────────────────────────────────────────────
@@ -95,11 +94,10 @@ export type DefaultOptionExtType = Partial<DefaultOptionType> & {
   [REL_LABEL_KEY]?: React.ReactNode;
 };
 
-export interface SelectExtProps<
-  ValueType = any,
+interface SelectBaseProps<
+  ValueType = unknown,
   OptionType extends BaseOptionType = DefaultOptionExtType,
 > extends SelectProps<ValueType, OptionType> {
-  dataMap?: Record<string | number, React.ReactNode>;
   tooltip?: TooltipProps;
   multipleCheckbox?: boolean;
 }
@@ -110,11 +108,16 @@ export interface OutlineProps {
   isRequired?: boolean;
 }
 
-export interface SelectExtMixinProps extends SelectExtProps, OutlineProps {
+export interface SelectExtProps extends SelectBaseProps, OutlineProps {
   theme?: Theme;
 }
 
-const outlineInjectStyle = (prefixCls: string) => css`
+type SelectClassNames = NonNullable<GetProp<typeof Select, 'classNames', 'Return'>>;
+type SelectClassNamesProp = GetProp<typeof Select, 'classNames'>;
+type SelectStylesType = NonNullable<GetProp<typeof Select, 'styles', 'Return'>>;
+type TooltipStyles = NonNullable<GetProp<TooltipProps, 'styles', 'Return'>>;
+
+const outlineInjectStyle = (prefixCls: string) => `
   .${prefixCls}-select-borderless {
     .${prefixCls}-select-selector {
       border: 0px !important;
@@ -128,7 +131,7 @@ const outlineInjectStyle = (prefixCls: string) => css`
         inset-inline-start: 0;
       }
     }
-    &.${prefixCls}-select-single {
+    &.${prefixCls}-select-single, &.${prefixCls}-select-multiple, &.${prefixCls}-select-tags {
       height: 30px;
     }
   }
@@ -137,35 +140,36 @@ const outlineInjectStyle = (prefixCls: string) => css`
   }
 `;
 
-export default function SelectExt<ValueType = any>(props: SelectExtMixinProps) {
+export default function SelectExt(props: SelectExtProps) {
   const {
-    dataMap,
     options,
     children,
-    popupClassName,
     tooltip,
     style,
+    styles: userStyles,
     listHeight,
     fieldNames,
     multipleCheckbox,
     className,
+    classNames,
     theme,
     outline,
     label,
     isRequired,
+    showSearch,
+    onOpenChange: userOnOpenChange,
+    popupMatchSelectWidth,
+    placement,
     ...restProps
   } = props;
 
-  const { prefixCls, mtPrefixCls } = usePrefixCls();
-  const { theme: finTheme, tokenExt, themeConfig } = useMapTheme({ theme });
-  const { styles, cx } = useStyles({ theme: finTheme, tokenExt });
+  const { theme: finTheme, tokenExt, themeConfig } = useTokenExt(theme);
+  const { styles, cx } = useStyles();
 
   const tooltipStyle = useSelectTooltipStyle({ theme: finTheme, tooltip });
 
-  const useOptionCheckbox = useMemo(
-    () => (props.mode === 'multiple' || props.mode === 'tags') && multipleCheckbox,
-    [props.mode, multipleCheckbox],
-  );
+  const useOptionCheckbox =
+    (props.mode === 'multiple' || props.mode === 'tags') && !!multipleCheckbox;
 
   const formattedOptions = useMemo(() => {
     if (options && options.length > 0) {
@@ -177,31 +181,22 @@ export default function SelectExt<ValueType = any>(props: SelectExtMixinProps) {
             {item[mapLabelName]}
           </SelectItemWrapperWithComp>
         ) : (
-          <SelectItemWrapper tooltip={tooltipStyle} disabled={item.disabled} multiple={useOptionCheckbox}>
+          <SelectItemWrapper
+            tooltip={tooltipStyle}
+            disabled={item.disabled}
+            multiple={useOptionCheckbox}
+          >
             {item[mapLabelName]}
           </SelectItemWrapper>
         ),
         [REL_LABEL_KEY]: item[mapLabelName],
       }));
     }
-    if (dataMap) {
-      const keys = Object.keys(dataMap);
-      if (keys.length > 0) {
-        return keys.map(item => ({
-          value: item,
-          label: React.isValidElement(dataMap[item]) ? (
-            <SelectItemWrapperWithComp multiple={useOptionCheckbox}>{dataMap[item]}</SelectItemWrapperWithComp>
-          ) : (
-            <SelectItemWrapper tooltip={tooltipStyle} multiple={useOptionCheckbox}>{dataMap[item]}</SelectItemWrapper>
-          ),
-          [REL_LABEL_KEY]: dataMap[item],
-        }));
-      }
-    }
     return undefined;
-  }, [options, dataMap, fieldNames, tooltipStyle, useOptionCheckbox]);
+  }, [options, fieldNames, tooltipStyle, useOptionCheckbox]);
 
-  const filterOption = useCallback((inputValue: string, option: DefaultOptionExtType) => {
+  const filterOption = useCallback((inputValue: string, option?: DefaultOptionExtType) => {
+    if (!option) return false;
     if (Object.prototype.toString.call(option[REL_LABEL_KEY]) === '[object String]') {
       return (option[REL_LABEL_KEY] as string).toLowerCase().includes(inputValue.toLowerCase());
     }
@@ -211,69 +206,106 @@ export default function SelectExt<ValueType = any>(props: SelectExtMixinProps) {
     return false;
   }, []);
 
-  const formattedListHeight = useMemo(() => (listHeight !== undefined ? listHeight : 220), [listHeight]);
+  const formattedListHeight = listHeight ?? 220;
+  const mergedShowSearch = useMemo<SelectExtProps['showSearch']>(() => {
+    const defaultSearchConfig = {
+      optionFilterProp: REL_LABEL_KEY,
+      filterOption,
+    };
+
+    if (typeof showSearch === 'object') {
+      return {
+        ...defaultSearchConfig,
+        ...showSearch,
+      };
+    }
+
+    return showSearch ? { ...defaultSearchConfig } : showSearch;
+  }, [filterOption, showSearch]);
+
+  const mergeSelectClassNames = (current?: SelectClassNames): SelectClassNames => ({
+    ...current,
+    popup: {
+      ...current?.popup,
+      root: cx(styles.popup, current?.popup?.root),
+    },
+  });
+  const mergedClassNames: SelectClassNamesProp =
+    typeof classNames === 'function'
+      ? info => mergeSelectClassNames(classNames(info))
+      : mergeSelectClassNames(classNames);
+
+  const defaultSelectStyles: SelectStylesType = { root: { outline: 'none' } };
+  const refSelectOutLine = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number>();
+  const onOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) setWidth(refSelectOutLine.current?.offsetWidth ?? 0);
+      userOnOpenChange?.(open);
+    },
+    [userOnOpenChange],
+  );
 
   if (outline) {
-    const refSelectOutLine = useRef<HTMLDivElement>(null);
-    const [width, setWidth] = useState<number>(refSelectOutLine.current?.offsetWidth);
-    const onDropdownVisibleChange = useCallback((open: boolean) => {
-      if (open) setWidth(refSelectOutLine?.current?.offsetWidth || 0);
-    }, []);
-
-    return (
-      <ConfigProvider theme={themeConfig}>
-        <OutLineWrapper
-          label={label}
-          injectStyle={outlineInjectStyle}
-          ref={refSelectOutLine}
-          disabled={restProps.disabled}
-          isRequired={isRequired ?? restProps['aria-required'] === 'true'}
-          className={className}
+    return renderWithTheme(
+      theme,
+      themeConfig,
+      <OutLineWrapper
+        label={label}
+        injectStyle={outlineInjectStyle}
+        ref={refSelectOutLine}
+        disabled={restProps.disabled}
+        isRequired={isRequired ?? restProps['aria-required'] === 'true'}
+        className={className}
+        theme={finTheme}
+        tokenExt={tokenExt}
+      >
+        <Select
+          allowClear
+          options={formattedOptions}
+          notFoundContent={<NotFoundContent />}
+          optionLabelProp={REL_LABEL_KEY}
+          showSearch={mergedShowSearch}
+          style={{ minWidth: 130, ...style }}
+          listHeight={formattedListHeight}
+          fieldNames={fieldNames}
+          {...restProps}
+          variant="borderless"
+          styles={mergeSemanticStyles(defaultSelectStyles, userStyles)}
+          onOpenChange={onOpenChange}
+          popupMatchSelectWidth={popupMatchSelectWidth ?? width}
+          placement={placement ?? 'bottomRight'}
+          classNames={mergedClassNames}
+          menuItemSelectedIcon={useOptionCheckbox ? null : props.menuItemSelectedIcon}
         >
-          <Select<ValueType, DefaultOptionExtType>
-            allowClear
-            options={formattedOptions}
-            notFoundContent={<NotFoundContent />}
-            optionLabelProp={REL_LABEL_KEY}
-            optionFilterProp={REL_LABEL_KEY}
-            filterOption={filterOption}
-            style={{ minWidth: 130, ...style }}
-            listHeight={formattedListHeight}
-            fieldNames={fieldNames}
-            {...restProps}
-            variant="borderless"
-            onDropdownVisibleChange={onDropdownVisibleChange}
-            popupMatchSelectWidth={width}
-            placement="bottomRight"
-            popupClassName={cx(styles.popup, popupClassName)}
-            menuItemSelectedIcon={useOptionCheckbox ? null : props.menuItemSelectedIcon}
-          >
-            {children}
-          </Select>
-        </OutLineWrapper>
-      </ConfigProvider>
+          {children}
+        </Select>
+      </OutLineWrapper>,
     );
   }
 
-  return (
-    <ConfigProvider theme={themeConfig}>
-      <Select<ValueType, DefaultOptionExtType>
-        allowClear
-        options={formattedOptions}
-        notFoundContent={<NotFoundContent />}
-        popupClassName={cx(styles.popup, popupClassName)}
-        optionLabelProp={REL_LABEL_KEY}
-        optionFilterProp={REL_LABEL_KEY}
-        filterOption={filterOption}
-        style={{ minWidth: 130, ...style }}
-        listHeight={formattedListHeight}
-        fieldNames={fieldNames}
-        {...restProps}
-        className={className}
-        menuItemSelectedIcon={useOptionCheckbox ? null : props.menuItemSelectedIcon}
-      >
-        {children}
-      </Select>
-    </ConfigProvider>
+  return renderWithTheme(
+    theme,
+    themeConfig,
+    <Select
+      allowClear
+      options={formattedOptions}
+      notFoundContent={<NotFoundContent />}
+      classNames={mergedClassNames}
+      styles={userStyles}
+      optionLabelProp={REL_LABEL_KEY}
+      showSearch={mergedShowSearch}
+      style={{ minWidth: 130, ...style }}
+      listHeight={formattedListHeight}
+      fieldNames={fieldNames}
+      {...restProps}
+      className={className}
+      onOpenChange={userOnOpenChange}
+      popupMatchSelectWidth={popupMatchSelectWidth}
+      placement={placement}
+      menuItemSelectedIcon={useOptionCheckbox ? null : props.menuItemSelectedIcon}
+    >
+      {children}
+    </Select>,
   );
 }

@@ -30,23 +30,16 @@ const rootPath = resolve(__dirname, '../../');
 
   const { compName } = response;
 
-  const indexTargetPath = resolve(__dirname, `./components/${compName}/index.ts`);
+  // v2.0 单文件结构：index.tsx（组件本体）+ useStyles.ts（样式 hook）
+  const indexTargetPath = resolve(__dirname, `./components/${compName}/index.tsx`);
   const templates = [
     {
-      path: resolve(__dirname, './templates/component/Mix.tsx.tpl'),
-      target: resolve(__dirname, `./components/${compName}/Mix.tsx`),
-    },
-    {
-      path: resolve(__dirname, './templates/component/component.tsx.tpl'),
-      target: resolve(__dirname, `./components/${compName}/${compName}.tsx`),
-    },
-    {
-      path: resolve(__dirname, './templates/component/index.ts.tpl'),
+      path: resolve(__dirname, './templates/component/index.tsx.tpl'),
       target: indexTargetPath,
     },
     {
-      path: resolve(__dirname, './templates/component/ThemeHermes.tsx.tpl'),
-      target: resolve(__dirname, `./components/${compName}/ThemeHermes.tsx`),
+      path: resolve(__dirname, './templates/component/useStyles.ts.tpl'),
+      target: resolve(__dirname, `./components/${compName}/useStyles.ts`),
     },
   ];
 
@@ -58,14 +51,14 @@ const rootPath = resolve(__dirname, '../../');
         baseDir: rootPath,
         data: {
           compName: response.compName,
-          originCompName: response.compName?.replace(/Ext/gi, ''),
+          originCompName: response.compName?.replace(/Ext$/i, ''),
         },
       }),
     ),
-  ).then(res => {
+  ).then(() => {
     console.log('组件生成完毕~');
 
-    exec(`code ${indexTargetPath}`, (error, stdout, stderr) => {
+    exec(`code ${indexTargetPath}`, (error, _stdout, stderr) => {
       if (error) {
         console.error(`打开文件出错，请手动查看${indexTargetPath}`);
         return;

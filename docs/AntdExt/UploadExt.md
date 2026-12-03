@@ -5,11 +5,18 @@ toc: menu
 
 # UploadExt
 
-## 示例
+基于 antd `Upload`，扩展了默认文件列表展示和主题标准化。
 
-<code src="../../packages/antd-ext/examples/UploadExt"></code>
+## 基础用法
 
+`listType` 不传时启用自定义 picture-card 模式：按文件类型（图片、Word、PDF、其它）显示对应图标，上传中展示进度条，完成/错误态展示文件名和删除按钮。
 
-## 逻辑拓展
-基于 ant-design 的 Upload 组件，修改了：
-1. 默认listType不传值，此时会使用基于picture-card改造的样式。
+<code src="../../packages/antd-ext/examples/UploadExt/basic.tsx"></code>
+
+## API
+
+继承 antd [Upload](https://ant.design/components/upload-cn) 全部属性，以下为扩展属性：
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| theme | 主题风格 | `'hermes' \| 'zeus'` | - |

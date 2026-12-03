@@ -13,7 +13,7 @@ nav:
 
 现在面临一个问题，就是如何高效的完成业务开发，使开发尽可能减少对UI的关注，并且能够方便开发维护系统，而不是对UI组件无限的“复制、粘贴”。甚至如何提升UI同学的验收效率，减少前端开发的UI问题。
 
-现在开始建立一套公共的定制化的，符合UI规范的一套组件库。为了减少成本，并且快速的响应业务，前端基于 antd v5 版 这套组件库进行两个方面的拓展：
+现在开始建立一套公共的定制化的，符合UI规范的一套组件库。为了减少成本，并且快速的响应业务，前端基于 antd v6 版 这套组件库进行两个方面的拓展：
 1. 功能上：对 antd 基础组件进行包裹，使用一些默认的属性或者允许传入一些其他属性，来达到快速开发的目的。
 2. 样式上：对 antd 基础组件进行 token 的重写，以及基于 emotion 的 css-in-js 方案，对样式进行覆盖。
 
@@ -43,15 +43,26 @@ $ npm i @m-tools/antd-ext --save
 1. 拓展的组件，以“Ext”结尾；
 2. antd 的基础组件；
 
-### 如何在 antd v4 的版本上做升级
-引用 ConfigProviderExt 组件，对全局App做配置，目的是为了两点：
-* 配置 themeExt 主题
-* 配置 prefixCls 更改样式前缀
+`@m-tools/antd-ext` 是 antd 的二次封装和统一出口，会在组件库侧锁定 antd 及相关样式依赖版本。业务项目应优先从 `@m-tools/antd-ext` 引入 antd 基础组件和 Ext 组件，不建议绕过组件库单独升级 antd。antd 升级由组件库统一验证后发布新版本。
+
+### 主题与接入方式
+
+组件库的核心能力分成三类：
+1. 自定义主题：通过 `ConfigProviderExt` 的 `themeExt` 选择 `hermes` 或 `zeus`。
+2. 自定义 token：通过 `tokenExt` 覆盖当前自定义主题中的部分 token。
+3. 常用功能或交互封装：组件保留 antd 原有能力，同时补充业务常用默认行为。
+
+`themeExt` 是可选的。不传 `themeExt` 时，组件保持 antd 原生主题，不会默认套用 `hermes`。如果内层 `ConfigProviderExt` 不传 `themeExt`，也可以让局部区域退出外层自定义主题。
+
+`tokenExt` 只在当前存在自定义主题时生效：会合并到 `hermes` 或 `zeus` 的基础 token 上；如果没有 `themeExt`，单独传 `tokenExt` 不会生成一套 antd-ext 主题。
+
+引用 ConfigProviderExt 组件，对全局 App 做配置：
+* 配置 `themeExt` 主题。
+* 配置 `tokenExt` 覆盖局部 token。
+* 配置 `prefixCls` 更改样式前缀。
 
 ```typescript
 import React from 'react';
-import { ConfigProvider } from 'antd';
-import zhCN from 'antd/lib/locale-provider/zh_CN';
 import { ConfigProviderExt, ButtonExt } from '@m-tools/antd-ext';
 
 function SomeComponent() {
@@ -60,16 +71,16 @@ function SomeComponent() {
 
 export default function App() {
   return (
-    <ConfigProvider
-      locale={zhCN}
+    <ConfigProviderExt
+      themeExt="hermes"
+      tokenExt={{ colorPrimaryL1: '#1677ff' }}
+      prefixCls="antdext"
     >
-      <ConfigProviderExt themeExt="hermes" prefixCls="antdext">
-        {/* 子组件 */}
-        <SomeComponent />
-      </ConfigProviderExt>
-    </ConfigProvider>
+      {/* 子组件 */}
+      <SomeComponent />
+    </ConfigProviderExt>
   );
 }
 ```
 
-这样拓展的组件可以使用 “antdext” 的前缀而不会和 antd v4 的版本样式冲突，以达到渐进式的替换组件的目的。
+这样拓展的组件可以使用 “antdext” 的前缀，避免和页面中其他 antd 样式互相影响，以达到渐进式替换组件的目的。

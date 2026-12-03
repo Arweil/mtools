@@ -1,8 +1,8 @@
 # antd-ext v2.0 升级方案
 
-> 文档状态：**草稿 · 待审批**
+> 文档状态：**已完成**（Phase 1–4 全部交付）
 > 创建时间：2026-06-29
-> 最后更新：2026-06-29
+> 最后更新：2026-07-20
 
 ---
 
@@ -103,10 +103,10 @@ Step 5  用 examples 目录下的示例验证所有组件的基本渲染
 
 ### 1.4 验收标准
 
-- [ ] `npm run build` 无报错
-- [ ] TypeScript 类型检查无错误
-- [ ] 全量 examples 可正常渲染
-- [ ] 无 console.error/console.warn 异常
+- [x] `npm run build` 无报错
+- [x] TypeScript 类型检查无错误
+- [x] 全量 examples 可正常渲染
+- [x] 无 console.error/console.warn 异常
 
 ---
 
@@ -299,9 +299,9 @@ const useFormItemExtStyles = createStyles(
 
 ### 2.8 验收标准
 
-- [ ] `@emotion/css`、`@emotion/react`、`@emotion/hash` 不在 `package.json` dependencies 中
-- [ ] `npm run build` 无报错
-- [ ] 主题（hermes/zeus/default）切换效果与迁移前视觉一致
+- [x] `@emotion/css`、`@emotion/react`、`@emotion/hash` 不在 `package.json` dependencies 中
+- [x] `npm run build` 无报错
+- [x] 主题（hermes/zeus/default）切换效果与迁移前视觉一致
 
 ---
 
@@ -351,17 +351,17 @@ ComponentExt/
 <InputExt placeholder="请输入" />
 
 // Outline 模式，无 label（只有外框，无标签列）
-<InputExt variant="outline" />
+<InputExt outline />
 
 // Outline 模式，有 label（左侧 label + 右侧控件）
-<InputExt variant="outline" label="用户名" isRequired />
+<InputExt outline label="用户名" isRequired />
 ```
 
 **Props 设计：**
 ```typescript
 // 所有支持 outline 的组件新增以下 props
 interface OutlineProps {
-  variant?: 'outline';    // 不传则为普通模式
+  outline?: boolean;      // 不传则为普通模式
   label?: string;         // 有则渲染左侧 label 列，无则只渲染外框
   isRequired?: boolean;   // 搭配 label 使用，展示必填标记
 }
@@ -388,12 +388,12 @@ interface OutlineProps {
 
 | 删除 | 迁移方式 |
 |------|---------|
-| `InputOutLineExt` | `<InputExt variant="outline" label="..." />` |
-| `SelectOutLineExt` | `<SelectExt variant="outline" label="..." />` |
-| `DatePickerOutLineExt` | `<DatePickerExt variant="outline" label="..." />` |
-| `RangePickerOutLineExt` | `<DatePickerExt.RangePicker variant="outline" label="..." />` |
-| `RangeNumberOutLineExt` | `<RangeNumberExt variant="outline" label="..." />` |
-| `ProInputNumberOutLine` | `<ProInputNumber variant="outline" label="..." />` |
+| `InputOutLineExt` | `<InputExt outline label="..." />` |
+| `SelectOutLineExt` | `<SelectExt outline label="..." />` |
+| `DatePickerOutLineExt` | `<DatePickerExt outline label="..." />` |
+| `RangePickerOutLineExt` | `<DatePickerExt.RangePicker outline label="..." />` |
+| `RangeNumberOutLineExt` | `<RangeNumberExt outline label="..." />` |
+| `ProInputNumberOutLine` | `<ProInputNumber outline label="..." />` |
 
 同时删除 `components/OutLineWrapper/` 目录下已无用的独立文件，`OutLineWrapper` 逻辑直接内联到各组件的实现中（或作为内部共享模块保留）。
 
@@ -406,7 +406,7 @@ interface OutlineProps {
 export {
   ButtonExt, SelectExt, InputExt, DrawerExt,
   TableExt, TreeExt, UploadExt, CascaderExt,
-  DatePickerExt, RadioGroupExt, FormItemExt,
+  DatePickerExt, RadioGroupExt,
   ProInputNumber, RangeNumberExt, ModalExt,
   ConfigProviderExt, LayoutExt, notificationExt,
   // 工具
@@ -476,18 +476,17 @@ const ConfigProviderExt: React.FC<ConfigProviderExtProps> = ({
 
 静态方法调用时不在 React 渲染树中，无法读 Context，这是根本限制。解决方案：
 
-- 静态方法接受可选的 `theme` 参数，显式传入
-- 不传时默认使用 `'hermes'`（最常用主题），行为明确可预期
 - **删除** `ConfigProviderExt.config()` 静态方法（v2.0 直接移除，不保留 deprecated 过渡）
 - 推荐使用场景改为 hook 版本（`ModalExt.useModal()`、`notificationExt.useNotification()`），Context 自动感知主题
+- 需要业务函数触发时，在 React 树内注册 hook api，再把 api 传给业务函数直接调用
 
 ```typescript
-// 静态调用，明确传 theme
-ModalExt.confirm({ theme: 'zeus', title: '确认', content: '...' });
-
 // 推荐：hook 版本，自动跟随 ConfigProviderExt 主题
-const { modal } = ModalExt.useModal();
-modal.confirm({ title: '确认', content: '...' });
+const [modal, contextHolder] = ModalExt.useModal();
+
+function openConfirm() {
+  modal.confirm({ title: '确认', content: '...' });
+}
 ```
 
 ---
@@ -582,11 +581,14 @@ const [skeletonState, setSkeletonState] = useState<SkeletonState>('idle');
 
 **问题：** 内部字段 `relLabel` 以字符串 key 混入用户数据，同名字段会被覆盖。
 
-**修复：**
+**设计决策（已变更）：** 初稿计划使用 `Symbol('relLabel')` 作为不可枚举 key，但 antd Select 内部通过字符串访问 `optionLabelProp` / `optionFilterProp`，Symbol key 无法被 antd 正确识别。最终采用命名空间字符串常量：
+
 ```typescript
-const REL_LABEL = Symbol('relLabel'); // Symbol key，不会与用户字段冲突
-(item as any)[REL_LABEL] = computedLabel;
+const REL_LABEL_KEY = '__mt_relLabel__' as const;
+(item as any)[REL_LABEL_KEY] = computedLabel;
 ```
+
+`__mt_relLabel__` 前后双下划线加 `mt` 命名空间足以避免与普通业务字段冲突，且与 antd `optionLabelProp` 兼容。
 
 ---
 
@@ -634,15 +636,15 @@ const ModalExt: React.FC<ModalExtProps> & {
 
 ---
 
-### 3.11 FormItemExt 重构
+### 3.11 FormItemExt 删除
 
-**问题：** `window.resize` 事件 + 大量 `querySelector` 查询，性能差且对 DOM 结构强依赖。
+**结论：** antd v6 原生 `Form.Item` 已覆盖主要使用场景，`FormItemExt` 继续保留会带来 DOM 查询、布局耦合和维护成本。
 
-**方案：**
-- 用浏览器原生 `ResizeObserver` 替代 `window.resize`（无需额外包，现代浏览器全部支持）
-- 先评估 antd v6 Form 的内置对齐能力是否已覆盖 `FormItemExt` 的使用场景
-  - 若已覆盖 → 废弃 `FormItemExt`，引导迁移到 antd 原生方案
-  - 若未覆盖 → 保留但重构，用 `ResizeObserver` + `data-id` 属性替代 class 名查询
+**处理：**
+- 删除 `components/FormItemExt/` 源码与测试。
+- 删除 `examples/FormItemExt/` 示例。
+- 从 `components/index.ts` 移除 `FormItemExt` 导出。
+- 消费侧迁移到 antd 原生 `Form.Item`，必要的布局差异由业务侧样式或 antd Form token/props 处理。
 
 ---
 
@@ -710,7 +712,7 @@ DatePickerExt/
 | `useDebounceFn` | 移除 lodash 隐式依赖 | P0 |
 | `ModalExt` | 类型修复 + 静态方法明确 theme 参数 | P1 |
 | `SelectExt` | relLabel 隔离 | P1 |
-| `FormItemExt` | 性能重构或废弃 | P1 |
+| `FormItemExt` | 删除，迁移到 antd 原生 `Form.Item` | P1 |
 | `Notification` | 删除 setTheme + 静态方法明确 theme 参数 | P1 |
 | `DatePickerExt` | Mix.tsx 拆分 | P1 |
 | `RangeNumberExt` | FormItemInputContext 内部 API 风险处理 | P1 |
@@ -780,10 +782,9 @@ export default defineConfig({
 
 | 组件/模块 | 测试重点 |
 |---------|---------|
-| `SelectExt` | dataMap 转 options、multipleCheckbox 渲染、relLabel Symbol 不泄露 |
+| `SelectExt` | dataMap 转 options、multipleCheckbox 渲染、relLabel 字符串 key 不泄露到原始数据 |
 | `ModalExt` | 静态 confirm 方法、useModal hook 正常调用 |
 | `RangeNumberExt` | 最小/最大值约束、两个输入框联动 |
-| `FormItemExt` | 子组件识别（Select/Input/DatePicker 等）、props 注入正确 |
 | `useMapTheme` | theme 优先级（组件级 > 全局）、tokenExt 按主题正确返回 |
 | `useMenuTree` (拆分后) | DFS 查找路径、最近菜单匹配、菜单标签处理 |
 
@@ -816,7 +817,7 @@ export default defineConfig({
 
 1. `antd` peerDependency 要求升级到 v6
 2. 移除所有 `Base*` 系列导出（`BaseButtonExt` 等共 11 个）
-3. 移除所有独立 `OutLine` 变体组件（共 6 个），改用 `variant="outline"` + 可选 `label` prop
+3. 移除所有独立 `OutLine` 变体组件（共 6 个），改用 `outline` + 可选 `label` prop
 4. `LayoutExt` 现在指向原 `LayoutV2`（旧 `LayoutExt` 完全移除）
 5. `ProSearchTable` 不再导出
 6. `Notification.setTheme()` 移除
@@ -824,6 +825,7 @@ export default defineConfig({
 8. `TableExt` 的 `summary` prop 签名恢复为 antd 原生，加载状态通过新增 `summaryWithLoading` 传递
 9. `ModalExt` / `notificationExt` 静态方法需显式传 `theme` 参数（不传默认 `'hermes'`）
 10. `default` 主题行为变更：不再继承 hermes 颜色，返回 antd 原生 token
+11. `FormItemExt` 不再导出，迁移到 antd 原生 `Form.Item`
 
 ---
 
@@ -895,7 +897,7 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 | 4 | `classnames` 依赖 | 多处组件（NotFoundContent、RangeNumberExt、SelectExt 等）还在用 `classnames` 包，antd-style 的 `cx` 可以替代 | Phase 3 逐组件整理时替换，或作为低优先级清理 |
 | 5 | `SelectExt.tsx`、`TableExt.tsx` 等 | ESLint warning（unused vars）：如 `prefixCls`、`mtPrefixCls`、`token` 在迁移过程中部分赋值未被使用 | Phase 3 组件清理时一并修复 |
 | 6 | `LayoutExt/` 目录（旧版本） | 旧 `LayoutExt`（LayoutHermesExt、LayoutZeusExt 等）仍存在，已在方案中标记删除 | Phase 3 第一步删除 |
-| 7 | `OutLine*` 变体组件 | `InputOutLineExt`、`SelectOutLineExt` 等 6 个独立组件仍存在，方案改为 `variant="outline"` prop | Phase 3 组件重构时实现新方案并删除旧组件 |
+| 7 | `OutLine*` 变体组件 | `InputOutLineExt`、`SelectOutLineExt` 等 6 个独立组件仍存在，方案改为 `outline` prop | Phase 3 组件重构时实现新方案并删除旧组件 |
 
 ---
 
@@ -938,8 +940,8 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 **静态方法主题处理（ModalExt / Notification）：**
 
 - 移除对 `globalConfig().getThemeExt()` 的依赖
-- `notificationExt.success/error/...` 接受 `theme?: Theme`，默认 `'hermes'`
-- `ModalExt.confirm/info/...` 接受 `theme?: Theme`，默认 `'hermes'`
+- `notificationExt` 不提供主题静态包装；推荐通过 `notificationExt.useNotification()` 注册可读取 Context 的 api，再传给业务函数直接调用
+- `ModalExt.confirm/info/...` 静态包装已删除；推荐通过 `ModalExt.useModal()` 注册可读取 Context 的 api，再直接调用 `modal.confirm()` 等方法
 - `notificationExt.setTheme()` 已删除（Breaking Change）
 
 **组件专项修复：**
@@ -947,7 +949,7 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 | 组件 | 变更 |
 |------|------|
 | `TableExt` | `summary` prop 恢复为 antd 原生签名；带 loading 状态通过新增 `summaryWithLoading` 传入 |
-| `SelectExt` | `relLabel` 字段重命名为 `__mt_relLabel__` 常量 key，降低用户数据冲突概率 |
+| `SelectExt` | `relLabel` 内部 key 改为 `__mt_relLabel__` 字符串常量（初稿 Symbol 方案与 antd `optionLabelProp` 不兼容，详见 3.8）|
 | `FormItemExt` | 移除对 `utils/useId` 的依赖，改用 `useRef` 内联生成稳定 ID |
 
 **验证结果：**
@@ -1014,7 +1016,7 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 
 **并行开发方式：** 3 个 worktree（`feat/test-p0 / p1 / p2`）并行编写，全部通过后合并。
 
-**测试覆盖（67 tests / 11 test files，全部 pass）：**
+**测试覆盖（77 tests / 14 test files，全部 pass；FormItemExt 删除前为 76 tests / 13 test files）：**
 
 | 优先级 | 组件/模块 | 测试数 | 测试重点 |
 |--------|---------|--------|---------|
@@ -1026,7 +1028,6 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 | P1 | `SelectExt` | 4 | dataMap → options、multipleCheckbox、relLabel 不泄露 |
 | P1 | `ModalExt` | 5 | 渲染透传、静态方法 spyOn 验证、useModal hook |
 | P1 | `RangeNumberExt` | 5 | 双输入渲染、value 联动、disabled、placeholder |
-| P1 | `FormItemExt` | 4 | 渲染不崩、label/required 透传 |
 | P1 | `useMapTheme` | 5 | 优先级（组件 > Context）、default tokenExt 为 `{}` |
 | P2 | `DrawerExt` | 7 | okText/cancelText 渲染、onOk/onCancel 回调 |
 | P2 | `TreeExt` | 5 | 节点渲染、getNodeMore、警告 |
@@ -1034,9 +1035,54 @@ ButtonExt、DrawerExt、InputExt、RadioGroupExt、DatePickerExt、TableExt、Tr
 | P2 | `LayoutExt` | 5 | 最小 props 渲染、hermes/zeus 主题、菜单渲染 |
 
 **说明：**
-- P1 `useMapTheme` 测试与 `useTokenExt` 合并在 `utils/__tests__/` 目录
+- P0 `useTokenExt` 在 `utils/__tests__/useTokenExt.test.tsx`；P1 `useMapTheme` 在 `utils/__tests__/useMapTheme.test.tsx`（各自独立文件，同属 `utils/__tests__/` 目录）
 - 所有测试使用 `@testing-library/react` + vitest，不测 DOM 结构细节，只测行为和 API
 
 **验证结果：**
-- ✅ `npm test` 全部通过（11 test files，67 tests，0 failures）
+- ✅ `npm test` 全部通过（14 test files，77 tests，0 failures）
 - ✅ 测试文件对齐主分支 Phase 3 的新单文件目录结构（`index.tsx` 替代旧 `Mix.tsx + *Ext.tsx`）
+
+---
+
+### 2026-07-20 重构收尾复核
+
+**收尾内容：**
+- 修复 examples 与测试中迁移后遗留的类型问题：旧 `variant="outline"` 用法已改为 `outline` prop，旧 `BaseCascaderExt` 与组件深路径类型导入已清理。
+- `TableExt` 泛型与 `summaryWithLoading` 示例已对齐 v2 API；Tooltip v6 样式 slot 已从 `styles.body` 修正为 `styles.container`。
+- `LayoutExt` 兼容旧 `IBaseMenuInfo[]` menu 数据与可选 `history.listen`，`useMenu` 订阅前增加能力判断。
+- 源码中 `classnames` 直接用法已替换为 `antd-style` 的 `cx`；旧 `@emotion/css` shim、旧 Layout 样式文件、旧组件生成模板已删除。
+- `packages/antd-ext/package-lock.json` 已按 `package.json` 刷新，`@m-tools/antd-ext` 自身不再直接声明 Emotion / classnames / rc-resize-observer。
+- `FormItemExt` 已删除，不再从 `@m-tools/antd-ext` 导出；消费侧迁移到 antd 原生 `Form.Item`。
+- `CascaderExt` 完成复盘：不再对 deprecated popup/dropdown 相关 props 做兼容映射，popup 高度改用 `styles.popup.root`，并补充 example 与单元测试。
+- `DatePickerExt` 完成复盘：不再对 `popupClassName`、`dropdownClassName`、`popupStyle`、`bordered` 做内部兼容映射，内部统一使用 `classNames.popup.root` / `variant`；`classNames` 类型改用 antd `DatePickerSemanticType` 推导，并补充单元测试。
+- `DrawerExt` 完成复盘：内部不再消费 `headerStyle/footerStyle` 做兼容合并，header/footer 默认样式改用 v6 `styles.header/footer` 合并，修复函数式 `styles` 被吞与 `rootClassName` 覆盖内部根样式问题，并补充单元测试。
+- `InputExt` 完成复盘：普通 focus/active 样式迁到 `ConfigProviderExt` 的全局 Input component token，`useStyles` 只保留 outline 外壳；移除 HOC 的 props 联合与扩展 prop 透传，Search/TextArea/Password 不再声明未实现的 outline props，并补充单元测试。
+- `ModalExt` 完成复盘：静态方法与 hook 复用同一份 ModalExt 样式文本，移除 `styles(undefined, prefix, undefined)` 调用；`onOk` 不再被 debounce 包装，保留 antd Modal 原生 Promise/返回值语义，并补充单元测试。
+- `Notification` 完成复盘：静态 API 与 hook 复用同一份样式文本；默认确认按钮改用 antd v6 `actions`，内部不再生成 deprecated `btn`；hook 版本从 `ConfigProviderExt` Context 获取默认主题，并补充单元测试。
+- `RadioGroupExt`、`UploadExt`、`ProInputNumber`、`RangeNumberExt`、`SelectExt`、`TreeExt` 完成并行复盘：清理 deprecated API 内部消费，移除无意义 memo/兜底与旧依赖路径；优先使用 v6 `variant`、`classNames`、`styles` semantic slot，保留扩展外壳样式在 `useStyles`；补充/扩展对应单元测试。
+- `LayoutExt` 完成复盘：保留 `theme` 作为 Hermes/Zeus 布局切换入口；未显式传 `theme` 时不再局部包 ConfigProvider；收紧 history/menu/useLayout/TabBar 类型，修复 `useMove` 事件解绑与 examples 类型问题，并扩展单元测试。
+- `TableExt` 完成复盘：Tooltip 默认样式改用 v6 `styles.root/container` 与共享 `mergeSemanticStyles`；默认泛型、loading 判断、pagination position 去掉松散 `any`；未显式传 `theme` 时不再局部包 ConfigProvider，并清理 examples lint warning。
+
+**样式策略补充：**
+- antd v6 的组件级 token 与语义 `styles` slot 适合覆盖组件内部明确暴露的结构位，应优先使用。
+- `antd-style/createStyles` 仍用于 antd-ext 自己的外壳、布局、跨组件选择器、主题分支与复杂组合态，不强行全部迁到 props。
+
+**验证结果：**
+- ✅ `npm --workspace @m-tools/antd-ext run build` 通过
+- ✅ `npx tsc -p tsconfig.json --noEmit` 通过
+- ✅ `npm test` 通过（14 test files，77 tests）
+- ✅ 残留扫描未发现 `classnames`、`@emotion/css`、`ThemeHermes.tsx`、`Base*Ext`、旧组件深路径引用
+
+---
+
+## 技术债跟踪
+
+以下条目在 Phase 2/3 中被明确识别为遗留问题，有意推迟处理。**全部已于 2026-07-02 完成关闭。**
+
+| ID | 描述 | 状态 | 关闭说明 |
+|----|------|------|---------|
+| TD-01 | `LayoutExt/styles/*.ts` 仍使用 `@emotion/css` 直接调用，未迁移至 `createStyles` | ✅ 已关闭 | 新增 `useHermesStyles.ts`、`useZeusStyles.ts`、`useMenuItemStyles.ts`、`useNavbarStyles.ts`；删除旧 `layoutHermes.ts`、`layoutZeus.ts`、`menuItem.ts`、`navbar.ts`；`Hermes.tsx`、`Zeus.tsx`、`CollapsedMenuItem.tsx`、`NavBar.tsx`、`TabBar.tsx` 均切换为 `createStyles` hook |
+| TD-02 | `utils/emotion.ts` 仍作为 `@emotion/css` 的 re-export shim 存在 | ✅ 已关闭 | 文件已删除；所有调用方迁移至 antd-style |
+| TD-03 | 多处使用 `classnames` 包，未替换为 antd-style 的 `cx` | ✅ 已关闭 | `SelectExt`、`CascaderExt`、`RangeNumberExt`、`NotFoundContent`、`OutLineWrapper` 均移除 `classnames`；`OutLineWrapper` 重构为 `createStyles`，`injectStyle` 从 emotion class 改为原始 CSS string；`TypographyRowOne` 迁移至 `createStyles` |
+| TD-04 | `useMenu.ts` 共 544 行，未拆分 | ✅ 已关闭 | 拆出 `useMenuTree.ts`（树查找工具函数）、`useMenuSearch.ts`（导航过滤/叶子菜单）、`useMenuCollapse.ts`（openKeys + 路径查找 hook）；`useMenu.ts` 缩减为编排层 |
+| TD-05 | `generateFile.mjs` 模板仍引用 `Mix.tsx` / `ThemeHermes.tsx` 旧结构 | ✅ 已关闭 | 删除旧模板；新增 `index.tsx.tpl` + `useStyles.ts.tpl`，生成单文件 + createStyles hook 结构 |

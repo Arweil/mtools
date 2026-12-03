@@ -16,10 +16,7 @@ describe('UploadExt', () => {
 
   it('renders upload button in default mode', () => {
     renderWithProvider(<UploadExt />);
-    // Default custom mode renders a PlusOutlined icon and a text button
-    expect(
-      document.querySelector('.anticon-plus') || document.querySelector('.anticon-upload'),
-    ).toBeTruthy();
+    expect(document.querySelector('.anticon-upload')).toBeTruthy();
   });
 
   it('renders with explicit listType text without crash', () => {
@@ -51,6 +48,34 @@ describe('UploadExt', () => {
       },
     ];
     const { container } = renderWithProvider(<UploadExt fileList={fileList} />);
+    expect(container).toBeTruthy();
+  });
+
+  it('does not leak the extension theme prop to DOM', () => {
+    const { container } = renderWithProvider(<UploadExt theme="hermes" />);
+    expect(container.querySelector('[theme]')).toBeNull();
+  });
+
+  it('hides default trigger when controlled fileList reaches maxCount', () => {
+    const fileList = [
+      {
+        uid: '1',
+        name: 'photo.jpg',
+        status: 'done' as const,
+        url: 'http://example.com/photo.jpg',
+      },
+    ];
+    const { container } = renderWithProvider(<UploadExt maxCount={1} fileList={fileList} />);
+    expect(container.querySelector('.ant-upload-select')).toHaveClass('ant-upload-hidden');
+  });
+
+  it('renders with hermes theme without crash', () => {
+    const { container } = renderWithProvider(<UploadExt theme="hermes" />);
+    expect(container).toBeTruthy();
+  });
+
+  it('renders with zeus theme without crash', () => {
+    const { container } = renderWithProvider(<UploadExt theme="zeus" />);
     expect(container).toBeTruthy();
   });
 });

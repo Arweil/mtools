@@ -5,18 +5,22 @@ toc: menu
 
 # DrawerExt
 
-## 示例
-<code src="../../packages/antd-ext/examples/DrawerExt"></code>
+`DrawerExt` 基于 antd `Drawer` 封装，默认提供底部取消、确认按钮；关闭图标、遮罩关闭和取消按钮均触发 antd 原生 `onClose`。
 
-## 逻辑拓展
-在原有的 Drawer 基础上拓展了如下属性：
-| 属性 | 说明 | 类型 | 默认值 | 版本 |
-| --- | --- | --- | --- | --- |
-| cancelText | 取消按钮文案 | string | "取消" | 0.1.0-alpha.0 |
-| cancelButtonProps | 取消按钮属性 | ButtonExtProps | - | 0.1.0-alpha.0 |
-| onCancel | 取消按钮文案 | 点击取消或者关闭，点击遮罩关闭弹窗触发 | () => void | 0.1.0-alpha.0 |
-| okText | 确定按钮文案 | string | "确定" | 0.1.0-alpha.0 |
-| okButtonProps | 确定按钮属性 | ButtonExtProps | - | 0.1.0-alpha.0 |
-| onOk | 点击确认触发 | () => void | - | 0.1.0-alpha.0 |
-| <del>onClose<del> | 原属性移除，使用onCancel替代 | - | - | 0.1.0-alpha.0 |
+## 基础用法
+
+<code src="../../packages/antd-ext/examples/DrawerExt/basic.tsx"></code>
+
+## API
+
+除下列扩展属性外，其余属性与 antd `Drawer` 保持一致。
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| cancelText | 取消按钮文案 | `string` | antd 当前语言包的取消文案 |
+| cancelButtonProps | 取消按钮属性，不包含 `onClick` | `Omit<ButtonExtProps, 'onClick'>` | - |
+| okText | 确认按钮文案 | `string` | antd 当前语言包的确认文案 |
+| okButtonProps | 确认按钮属性，不包含 `onClick` | `Omit<ButtonExtProps, 'onClick'>` | - |
+| onOk | 点击确认按钮时触发 | `() => void` | - |
+| theme | 局部指定 antd-ext 主题，优先级高于外层 `ConfigProviderExt themeExt` | `'hermes' \| 'zeus'` | - |
 

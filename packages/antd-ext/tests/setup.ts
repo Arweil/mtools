@@ -27,6 +27,17 @@ class ResizeObserverStub {
 // 捕获异常并返回空 stub，避免 "Not implemented" 噪声
 const { getComputedStyle: _orig } = window;
 window.getComputedStyle = (el, pseudo) => {
+  if (pseudo) {
+    return {
+      getPropertyValue: () => '',
+      getPropertyPriority: () => '',
+      setProperty: () => {},
+      removeProperty: () => '',
+      item: () => '',
+      length: 0,
+    } as unknown as CSSStyleDeclaration;
+  }
+
   try {
     const style = _orig.call(window, el, pseudo);
     if (style && !style.getPropertyValue) {

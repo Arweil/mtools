@@ -33,16 +33,19 @@ const useMove = (
     const wrap = wrapRef.current;
     const leftBtn = leftRef?.current;
     const rightBtn = rightRef?.current;
+    const onLeftClick = (event: MouseEvent) => onClick(event, 'L');
+    const onRightClick = (event: MouseEvent) => onClick(event, 'R');
+
     wrap?.addEventListener('wheel', onWheel, { passive: false });
-    leftBtn?.addEventListener('click', e => onClick(e, 'L'));
-    rightBtn?.addEventListener('click', e => onClick(e, 'R'));
+    leftBtn?.addEventListener('click', onLeftClick);
+    rightBtn?.addEventListener('click', onRightClick);
 
     return () => {
       wrap?.removeEventListener('wheel', onWheel);
-      leftBtn?.removeEventListener('click', onClick);
-      rightBtn?.removeEventListener('click', onClick);
+      leftBtn?.removeEventListener('click', onLeftClick);
+      rightBtn?.removeEventListener('click', onRightClick);
     };
-  }, []);
+  }, [leftRef, onClick, onWheel, rightRef, wrapRef]);
 };
 
 export default useMove;

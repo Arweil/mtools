@@ -1,68 +1,99 @@
-import { Button, ConfigProviderExt, ModalExt, Space } from '@m-tools/antd-ext';
-import React from 'react';
+import type { Theme } from '@m-tools/antd-ext';
+import { Button, ConfigProviderExt, ModalExt, Radio, Space } from '@m-tools/antd-ext';
+import type { CSSProperties } from 'react';
+import { useState } from 'react';
+import backgroundImg from './background.png';
+import icon from './icon.png';
 
-const App = () => {
-  const confirm = () => {
-    ModalExt.confirm({
-      title: '这是一个confirm modal',
-      content: '这是副文案描述',
-      okText: '确认',
-      cancelText: '取消',
-      onOk: () => console.log('ok'),
-    });
-  };
+type ThemeValue = Theme | 'none';
 
-  const info = () => {
-    ModalExt.info({
-      title: '这是一个info modal',
-      content: '这是副文案描述',
-    });
-  };
+const styles: Record<string, CSSProperties> = {
+  shell: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16,
+  },
+  toolbar: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12,
+    width: 'fit-content',
+    padding: '8px 12px',
+    border: '1px solid #e5e7eb',
+    borderRadius: 6,
+    background: '#f7f9fc',
+  },
+  label: {
+    color: '#4b5563',
+    fontSize: 14,
+    lineHeight: '22px',
+  },
+  preview: {
+    padding: 16,
+    border: '1px solid #edf0f5',
+    borderRadius: 6,
+    background: '#fff',
+  },
+};
 
-  const success = () => {
-    ModalExt.success({
-      title: '这是一个success modal',
-      content: '这是副文案描述',
-    });
-  };
+interface StaticActionsProps {
+  theme?: Theme;
+}
 
-  const error = () => {
-    ModalExt.error({
-      title: '这是一个error modal',
-      content: '这是副文案描述',
-    });
-  };
-
-  const warning = () => {
-    ModalExt.warning({
-      title: '这是一个warning modal',
-      content: '这是副文案描述',
-    });
-  };
+const StaticActions = ({ theme }: StaticActionsProps) => {
+  const [modal, contextHolder] = ModalExt.useModal();
 
   return (
     <>
-      <Space>
-        <Button onClick={confirm}>Confirm</Button>
-        <Button onClick={info}>Info</Button>
-        <Button onClick={success}>Success</Button>
-        <Button onClick={error}>Error</Button>
-        <Button onClick={warning}>Warning</Button>
-      </Space>
+      {contextHolder}
+      <div style={styles.preview}>
+        <Space>
+          <Button
+            onClick={() =>
+              modal.confirm({
+                title: theme ? `${theme} 静态主题弹窗` : '无主题静态弹窗',
+                content: theme
+                  ? 'modal 由 ModalExt.useModal() 创建，可以读取当前 ConfigProviderExt themeExt。'
+                  : '未设置 themeExt 时，静态方法回退到 antd 原生 method 行为。',
+                icon: <img src={icon} alt="" />,
+                backgroundImg: <img src={backgroundImg} alt="" />,
+                okText: '确认',
+                cancelText: '取消',
+              })
+            }
+          >
+            静态方法触发
+          </Button>
+        </Space>
+      </div>
     </>
   );
 };
 
-export default () => {
-  // 针对静态方法进行 Provider 配置
-  ConfigProviderExt.config({
-    themeExt: 'zeus',
-    prefixCls: 'antd-ext-example',
-  });
+export default function App() {
+  const [theme, setTheme] = useState<Theme | undefined>('zeus');
 
   return (
-    <ConfigProviderExt>
-      <App />
-    </ConfigProviderExt>
+    <div style={styles.shell}>
+      <div style={styles.toolbar}>
+        <span style={styles.label}>主题</span>
+        <Radio.Group
+          optionType="button"
+          buttonStyle="solid"
+          value={theme ?? 'none'}
+          onChange={event => {
+            const value = event.target.value as ThemeValue;
+            setTheme(value === 'none' ? undefined : value);
+          }}
+        >
+          <Radio.Button value="none">无主题</Radio.Button>
+          <Radio.Button value="hermes">hermes</Radio.Button>
+          <Radio.Button value="zeus">zeus</Radio.Button>
+        </Radio.Group>
+      </div>
+      <ConfigProviderExt themeExt={theme}>
+        <StaticActions theme={theme} />
+      </ConfigProviderExt>
+    </div>
   );
-};
+}

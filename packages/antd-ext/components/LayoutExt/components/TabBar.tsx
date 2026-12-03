@@ -1,21 +1,32 @@
 import { CloseOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Flex } from 'antd';
+import { cx } from 'antd-style';
 import type { OnResize } from 'rc-resize-observer';
 import ResizeObserver from 'rc-resize-observer';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePrefixCls } from '../../utils';
-import { cx } from '../../utils/emotion';
 import useLatest from '../hooks/useLatest';
 import useMove from '../hooks/useMove';
 import type { Tabbar } from '../types';
 
 const padding = 16;
+type TabBarStyles = {
+  wrap: string;
+  leftBtn: string;
+  rightBtn: string;
+  list: string;
+  tab: string;
+  selected: string;
+  tabWrap: string;
+  close: string;
+  tabDivider?: string;
+};
 
 function TabBar(props: {
   tabbar: Tabbar[];
   selected?: string;
   showScrollBtn?: boolean;
-  styles: Record<string, string>;
+  styles: TabBarStyles;
   onSelect: (key: string) => void;
   onRemove: (key: string) => void;
   onCanScroll?: (canScroll: boolean) => void;
@@ -45,7 +56,7 @@ function TabBar(props: {
   });
 
   // 确保选中的tab在可视区域内
-  const scrollToSelectedTab = () => {
+  const scrollToSelectedTab = useLatest(() => {
     const transformMin = getTransformMin();
 
     if (!selected) return;
@@ -77,7 +88,7 @@ function TabBar(props: {
         setTransform(alignInRange(transformMin));
       }
     }
-  };
+  });
 
   useMove(
     tabListRef,
@@ -117,7 +128,7 @@ function TabBar(props: {
   // 选中的 tab 发生变化，调整位置
   useEffect(() => {
     scrollToSelectedTab();
-  }, [selected]);
+  }, [scrollToSelectedTab, selected]);
 
   const onWrapResize: OnResize = () => {
     // 容器大小变化后，重新定位选中的tab

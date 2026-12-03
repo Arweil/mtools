@@ -1,7 +1,8 @@
 import { render, renderHook, screen } from '@testing-library/react';
-import { ConfigProvider, Modal } from 'antd';
+import { ConfigProvider } from 'antd';
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import ConfigProviderExt from '../../ConfigProviderExt';
 import ModalExt from '../index';
 import useModal from '../useModal';
 
@@ -29,6 +30,27 @@ describe('ModalExt', () => {
     expect(screen.queryByText('Hidden Modal')).toBeNull();
   });
 
+  it('supports extended modal shell when themeExt is provided', () => {
+    render(
+      <ConfigProviderExt themeExt="zeus">
+        <ModalExt
+          open
+          title="Themed Modal"
+          backgroundImg={<span>Background image</span>}
+          icon={<span data-testid="custom-icon">Custom icon</span>}
+          onCancel={() => {}}
+        >
+          <span>Themed content</span>
+        </ModalExt>
+      </ConfigProviderExt>,
+    );
+
+    expect(screen.getByText('Background image')).toBeInTheDocument();
+    expect(screen.getByText('Custom icon')).toBeInTheDocument();
+    expect(screen.getByText('Themed Modal')).toBeInTheDocument();
+    expect(screen.getByText('Themed content')).toBeInTheDocument();
+  });
+
   it('useModal returns [api, contextHolder] tuple', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <ConfigProvider>{children}</ConfigProvider>
@@ -45,46 +67,14 @@ describe('ModalExt', () => {
     expect(contextHolder === null || React.isValidElement(contextHolder)).toBe(true);
   });
 
-  describe('static methods smoke tests', () => {
-    beforeEach(() => {
-      vi.spyOn(Modal, 'confirm').mockImplementation(() => ({
-        destroy: () => {},
-        update: () => {},
-      }));
-      vi.spyOn(Modal, 'info').mockImplementation(() => ({ destroy: () => {}, update: () => {} }));
-      vi.spyOn(Modal, 'success').mockImplementation(() => ({
-        destroy: () => {},
-        update: () => {},
-      }));
-      vi.spyOn(Modal, 'warning').mockImplementation(() => ({
-        destroy: () => {},
-        update: () => {},
-      }));
-      vi.spyOn(Modal, 'error').mockImplementation(() => ({ destroy: () => {}, update: () => {} }));
-    });
-
-    it('ModalExt.confirm is a function', () => {
-      expect(typeof ModalExt.confirm).toBe('function');
-    });
-
-    it('ModalExt.info is a function', () => {
-      expect(typeof ModalExt.info).toBe('function');
-    });
-
-    it('ModalExt.success is a function', () => {
-      expect(typeof ModalExt.success).toBe('function');
-    });
-
-    it('ModalExt.warning is a function', () => {
-      expect(typeof ModalExt.warning).toBe('function');
-    });
-
-    it('ModalExt.error is a function', () => {
-      expect(typeof ModalExt.error).toBe('function');
-    });
-
-    it('ModalExt.useModal is a function', () => {
+  describe('static API boundary', () => {
+    it('exposes useModal but does not wrap antd static methods', () => {
       expect(typeof ModalExt.useModal).toBe('function');
+      expect('confirm' in ModalExt).toBe(false);
+      expect('info' in ModalExt).toBe(false);
+      expect('success' in ModalExt).toBe(false);
+      expect('warning' in ModalExt).toBe(false);
+      expect('error' in ModalExt).toBe(false);
     });
   });
 });

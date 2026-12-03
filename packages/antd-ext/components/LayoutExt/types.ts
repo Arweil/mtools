@@ -14,8 +14,8 @@ export type MenuType = ({
 export type SelectInfo = Parameters<NonNullable<MenuProps['onSelect']>>[number];
 export type Tabbar = { key: string; label: string };
 
-export type LayoutExtType = React.FC<LayoutProps> & {
-  useLayout: useLayout;
+export type LayoutExtType = React.FC<LayoutExtProps> & {
+  useLayout: typeof useLayout;
 };
 
 export interface IBaseMenuInfo {
@@ -24,7 +24,25 @@ export interface IBaseMenuInfo {
   url?: string;
   name?: React.ReactNode;
   navigationMode?: NavigationMode;
-  [key: string]: any;
+  [key: string]: unknown;
+}
+
+export interface LayoutLocation {
+  pathname: string;
+  search?: string;
+  [key: string]: unknown;
+}
+
+export type LayoutHistoryListener = (
+  location?: LayoutLocation | { location: LayoutLocation },
+  action?: string,
+) => void;
+
+export interface LayoutHistory {
+  push: (url: string) => void;
+  listen?: (callback: LayoutHistoryListener) => () => void;
+  location?: LayoutLocation;
+  [key: string]: unknown;
 }
 
 export interface LayoutProps {
@@ -36,12 +54,8 @@ export interface LayoutProps {
   hasNavbar?: boolean;
   headerExtra?: React.ReactNode;
   headerContent?: React.ReactNode | false;
-  history?: {
-    push: (url: string) => void;
-    listen: (cb: (location: any, action: string) => void) => () => void;
-    [key: string]: any;
-  };
-  menu?: MenuType;
+  history?: LayoutHistory;
+  menu?: MenuType | IBaseMenuInfo[];
   onCollapse?: (
     collapsed: boolean,
     info: {

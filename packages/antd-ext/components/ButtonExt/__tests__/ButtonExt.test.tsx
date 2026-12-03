@@ -29,7 +29,7 @@ describe('ButtonExt', () => {
 
     const btn = screen.getByRole('button');
 
-    // lodash debounce(fn, 0) still fires on the next setTimeout tick
+    // delay=0 时不走 debounce，onClick 在 click 事件中同步调用；act + setTimeout 确保 React 状态刷新
     await act(async () => {
       fireEvent.click(btn);
       await new Promise(r => setTimeout(r, 0));
@@ -77,7 +77,7 @@ describe('ButtonExt', () => {
 
     const btn = screen.getByRole('button');
 
-    // lodash debounce(fn, 0) fires on the next setTimeout tick
+    // delay=0 时不走 debounce，onClick 在 click 事件中同步调用
     await act(async () => {
       fireEvent.click(btn);
       await new Promise(r => setTimeout(r, 0));

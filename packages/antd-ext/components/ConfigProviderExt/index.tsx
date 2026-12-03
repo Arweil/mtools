@@ -1,10 +1,9 @@
 import { ConfigProvider } from 'antd';
-import type { ConfigProviderProps } from 'antd/es/config-provider';
 import { StyleProvider } from 'antd-style';
+import type { ConfigProviderProps } from 'antd/es/config-provider';
 import React, { useMemo } from 'react';
-import * as hermesDefaultColor from '../theme/hermes';
 import type { ThemeColor } from '../theme/type';
-import * as zeusDefaultColor from '../theme/zeus';
+import { createThemeConfig, resolveTokenExt } from '../utils';
 import type { Theme } from './context';
 import { AntdExtGlobalContext } from './context';
 
@@ -15,20 +14,20 @@ export interface ConfigProviderExtProps extends ConfigProviderProps {
 }
 
 export default function ConfigProviderExt(props: ConfigProviderExtProps) {
-  const { children, themeExt = 'hermes', tokenExt, ...restConfigProviderProps } = props;
+  const { children, themeExt, tokenExt, theme: userTheme, ...restConfigProviderProps } = props;
 
-  const mergedTokenExt = useMemo(() => {
-    return {
-      hermes: { ...hermesDefaultColor, ...(tokenExt || {}) } as ThemeColor,
-      zeus: { ...zeusDefaultColor, ...(tokenExt || {}) } as ThemeColor,
-      default: (tokenExt || {}) as ThemeColor,
-    }[themeExt];
-  }, [themeExt, tokenExt]);
+  const resolvedTokenExt = useMemo(() => resolveTokenExt(themeExt, tokenExt), [themeExt, tokenExt]);
+
+  // 全局注入 antd theme，各组件不再需要自己包 ConfigProvider（覆盖场景除外）
+  const antdTheme = useMemo(
+    () => createThemeConfig(themeExt, resolvedTokenExt, userTheme),
+    [themeExt, resolvedTokenExt, userTheme],
+  );
 
   return (
-    <AntdExtGlobalContext.Provider value={{ themeExt, mergedTokenExt }}>
+    <AntdExtGlobalContext.Provider value={{ themeExt, tokenExt }}>
       <StyleProvider>
-        <ConfigProvider {...restConfigProviderProps}>
+        <ConfigProvider {...restConfigProviderProps} theme={antdTheme}>
           {children}
         </ConfigProvider>
       </StyleProvider>

@@ -9,6 +9,7 @@ dist
 .npmrc
 lerna-debug.log
 example/*
+.playwright-mcp
 
 packages/mt-template-admin-v5/*
 packages/antd-ext-example/*

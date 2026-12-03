@@ -2,9 +2,9 @@ import { useContext } from 'react';
 import type { LayoutContextProps } from '../context';
 import { LayoutContext } from '../context';
 
-type useLayout = () => Omit<LayoutContextProps, never>;
+type UseLayout = () => LayoutContextProps;
 
-function useLayout() {
+const useLayout: UseLayout = () => {
   const { activeNav, activeMenu, addTab, removeTab, setOpenKey } = useContext(LayoutContext);
 
   return {
@@ -14,6 +14,6 @@ function useLayout() {
     removeTab,
     setOpenKey,
   };
-}
+};
 
 export default useLayout;
