@@ -1,6 +1,9 @@
 ## v5.0.0-alpha.3
 1. css-module 名称格式统一使用下划线（[name]__[local]--[hash:base64:5]）
 
+2. 升级 webpack、webpack-dev-server、webpack-bundle-analyzer、css-minimizer-webpack-plugin、less 的依赖下限，修复间接依赖的安全告警；
+3. Node 版本要求由 >=18.20.0 提升至 >=24.0.0。
+
 ## v5.0.0-alpha.2
 1. 修正 build 和 start 脚本中 NODE_ENV 环境变量的设置时机
 

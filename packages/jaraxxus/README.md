@@ -7,7 +7,7 @@
 - 创建 React 项目后，在根目录添加*jaraxxus.config.js*配置文件进行 webpack 的基本配置；
 - _jaraxxus start_ 命令用作 dev 环境；
 - _jaraxxus build_ 命令用作项目打包。
-- dev 环境中需要 node >= 18.20
+- dev 环境中需要 node >= 24
 
 ## API
 
